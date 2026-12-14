@@ -1,9 +1,9 @@
 package lists.util
 
-/** number の印字。Rust の `{n}`（指数表記なし・-0 は "-0"）と同じ最短往復表記。 */
+/** number の印字。指数表記なし・-0 は "-0" の最短往復表記。 */
 object NumFmt:
-  /** Rust f64 Display 互換（NaN/inf は呼び出し側で扱う）。 */
-  def rust(n: Double): String =
+  /** 最短往復の 10 進表記（NaN/inf は呼び出し側で扱う）。 */
+  def shortest(n: Double): String =
     if n.isNaN then "NaN"
     else if n.isInfinite then (if n > 0 then "inf" else "-inf")
     else if n == 0.0 then (if 1.0 / n < 0 then "-0" else "0")
@@ -15,4 +15,4 @@ object NumFmt:
   def print(n: Double): String =
     if n.isNaN then "NaN"
     else if n.isInfinite then (if n > 0 then "Infinity" else "-Infinity")
-    else rust(n)
+    else shortest(n)

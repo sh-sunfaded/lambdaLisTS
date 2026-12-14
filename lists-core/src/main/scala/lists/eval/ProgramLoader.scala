@@ -8,7 +8,7 @@ import lists.parser.Parser
 
 import scala.annotation.tailrec
 
-/** ファイル（とその import）を読み込み、defn をグローバルへ登録する（Rust `load_file` 相当）。 */
+/** ファイル（とその import）を読み込み、defn をグローバルへ登録する。 */
 object ProgramLoader:
   final case class Loaded(defs: Vector[CoreDef], globals: Interp.Globals, seen: Set[String])
 

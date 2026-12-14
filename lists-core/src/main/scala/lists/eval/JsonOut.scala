@@ -4,7 +4,7 @@ import lists.ast.*
 import lists.util.Decimal
 
 /** serde_json 互換の JSON 文字列生成（キーは常にソート、f64 は ryu 風）。 */
-object RustJson:
+object JsonOut:
   def str(s: String): String = Types.jsonString(s)
 
   def obj(kvs: (String, String)*): String =
@@ -40,7 +40,7 @@ object RustJson:
     case ujson.Arr(xs) => arr(xs.map(sorted))
     case o: ujson.Obj  => obj(o.obj.toVector.map { case (k, x) => k -> sorted(x) }*)
 
-  /** 診断配列を Rust の構造体シリアライズと同じ形（フィールド宣言順、data のみキーソート）で出力する。 */
+  /** 診断配列を 構造体宣言順（フィールド宣言順、data のみキーソート）で出力する。 */
   def diagnosticsDeclared(ds: ujson.Value): String = ds match
     case ujson.Arr(xs) => arr(xs.map(declared))
     case other         => sorted(other)

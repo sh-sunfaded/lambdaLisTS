@@ -39,7 +39,7 @@ object Fmt:
     case LitValue.Str(s)  => printStringLit(s)
     case LitValue.Nil     => "nil"
     case LitValue.Bool(b) => b.toString
-    case LitValue.Num(n)  => NumFmt.rust(n)
+    case LitValue.Num(n)  => NumFmt.shortest(n)
     case LitValue.Dec(s)  => s + "d"
 
   private def printParamsList(params: Vector[Param]): String =

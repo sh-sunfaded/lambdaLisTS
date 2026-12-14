@@ -1,7 +1,7 @@
-// prop ランタイム（M22 の interp 実装 src/prop.rs の JS 写像）。
+// prop ランタイム（インタプリタ実装の JS 写像）。
 // runtime.js の export 3つ（ok/err/structuralEqual、SPEC §12.5 MUST）は不変のままとし、
 // prop 用はこの別モジュールにまとめる（生成される .js から prop があるときだけ import される）。
-// splitmix64 は src/rng.rs とビット一致（u64 演算は BigInt）。同じ seed なら同じ列（決定性 MUST）。
+// splitmix64 は インタプリタの Rng とビット一致（u64 演算は BigInt）。同じ seed なら同じ列（決定性 MUST）。
 
 const MASK64 = 0xFFFFFFFFFFFFFFFFn;
 
@@ -17,7 +17,7 @@ export function nextU64(r) {
   return (z ^ (z >> 31n)) & MASK64;
 }
 
-// [lo, hi] 包含範囲の整数（hi < lo なら lo）— src/rng.rs と同一
+// [lo, hi] 包含範囲の整数（hi < lo なら lo）— インタプリタと同一
 export function genRange(r, lo, hi) {
   const l = BigInt(lo);
   const h = BigInt(hi);

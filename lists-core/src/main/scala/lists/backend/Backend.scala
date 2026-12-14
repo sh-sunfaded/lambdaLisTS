@@ -30,7 +30,7 @@ trait Backend:
 final case class Frontend(file: String, defs: Vector[CoreDef], typeNames: Set[String], aliases: Types.AliasEnv)
 
 object Frontends:
-  /** lex → parse → desugar → check をソースごとに回し、診断を集める（Rust `frontend` と同じ重複を含む）。 */
+  /** lex → parse → desugar → check をソースごとに回し、診断を集める（診断の重複を含む）。 */
   def run(sources: Vector[SourceFile], loader: ModuleLoader): (Vector[Diagnostic], Vector[Frontend], Set[String]) =
     val zero = (Vector.empty[Diagnostic], Vector.empty[Frontend], ModuleCache.empty)
     val (diags, fes, cache) = sources.foldLeft(zero) { case ((ds, fs, cache), sf) =>

@@ -65,7 +65,7 @@ object Parser:
         case TokenKind.Error => Rd(Err(t), pos + 1, Vector.empty)
         case TokenKind.OpenBrace =>
           val d = Diagnostic.parseError(t.span, "'{' は予約されており使用できません (§3.2)")
-          // Rust 実装と同様、開き '{' 自身も数えて対応する '}' まで読み飛ばす
+          // 開き '{' 自身も数えて対応する '}' まで読み飛ばす
           Rd(Err(t), skipBalanced(pos), Vector(d))
         case TokenKind.CloseBrace =>
           Rd(Err(t), pos + 1, Vector(Diagnostic.parseError(t.span, "対応する '{' がありません")))

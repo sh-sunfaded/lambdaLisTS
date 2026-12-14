@@ -414,7 +414,7 @@ object JsEmit:
     s"""{"file":${Types.jsonString(s.file)},"start":${s.start},"end":${s.end},"line":${s.line},"col":${s.col}}"""
 
   private def valueJson(v: Value): String = v match
-    case Value.Num(n)  => if n.isNaN || n.isInfinity then """{"Num":null}""" else s"""{"Num":${lists.util.NumFmt.rust(n)}}"""
+    case Value.Num(n)  => if n.isNaN || n.isInfinity then """{"Num":null}""" else s"""{"Num":${lists.util.NumFmt.shortest(n)}}"""
     case Value.Dec(d)  => s"""{"Dec":${d.toString}n}"""
     case Value.Str(s)  => s"""{"Str":${Types.jsonString(s)}}"""
     case Value.Bool(b) => s"""{"Bool":$b}"""

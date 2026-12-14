@@ -18,7 +18,7 @@ class TypeckSpec extends AnyFunSuite:
 
   private def kinds(r: ModuleResult): Vector[DiagKind] = r.diagnostics.map(_.kind)
 
-  /** span.file を basename に正規化した診断 JSON（Rust の normalize_diags 相当）。 */
+  /** span.file を basename に正規化した診断 JSON。 */
   private def normalized(ds: Vector[Diagnostic]): ujson.Value =
     def go(v: ujson.Value): ujson.Value = v match
       case o: ujson.Obj =>

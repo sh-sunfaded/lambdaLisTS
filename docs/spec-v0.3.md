@@ -3,7 +3,7 @@
 Status: Normative（規範）
 Version: v0.3 (P0 + P1 完了版)
 Backend: JavaScript (ES2022, ESM)
-実装言語（処理系）: Scala 3 (JVM) への移行中。旧実装はRust。
+実装言語（処理系）: Scala 3 (JVM)
 最終更新: 2026-12-14
 
 ---
@@ -720,7 +720,7 @@ const host = {
 | P2 | condition system（制限付き）、restart-case、handle、`!throws` コールバック方式、REPLデバッガ | |
 | P3 | 増分コンパイル、LSP、ジェネリクス本格化、FFI標準 | 関数単位キャッシュ |
 | P4 | WASMバックエンド（GC + Stack Switching）、完全なリスタート | サンドボックス、決定性 |
-| P5 | ネイティブAOT（WASM経由）、Rust/Cバックエンド（需要次第）、i64/i53数値 | 性能 |
+| P5 | ネイティブAOT（WASM経由）、C系バックエンド（需要次第）、i64/i53数値 | 性能 |
 
 ---
 
@@ -826,23 +826,21 @@ const host = {
 
 ---
 
-## 付録C. 実装への写像（Scala 3 移行用）
+## 付録C. 実装方針（Scala 3）
 
-Rust実装からScala 3 (JVM) への移行時の写像指針:
+処理系の型・コンポーネントの対応:
 
-| Rust | Scala 3 |
+| 概念 | Scala 3 |
 |---|---|
-| `enum` (ADT) | `enum` / `sealed trait` + `case class` |
-| `Result<T, E>` | `Either[E, T]` または独自 `Result` |
-| `Option<T>` | `Option[T]`（実行時は生値） |
-| `struct` with span | `case class` with `span: Span` |
-| `HashMap` 禁止（出力反復禁止） | `TreeMap` / `ListMap`（決定性維持） |
-| `unwrap` 禁止 | `Either` / `Option` のモナドで処理 |
-| `serde` | ujson / circe（決定性保持） |
-| `clap` | scopt または自前パース |
-| `thiserror` | 独自 `Diagnostic` sealed trait |
-| `include_str!` | `scala.io.Source.fromResource` |
-| トレイト `Backend` | `trait Backend` + `given` インスタンス |
+| AST / Core IR | `enum` / `sealed trait` + `case class`（全ノードに `span: Span`） |
+| 結果 | `Either[E, T]` または独自 `Result` |
+| 任意値 | `Option[T]` |
+| 連想コンテナ | `TreeMap` / `ListMap`（出力の反復順序を決定的に） |
+| 失敗 | 例外を投げず `Either` / `Option` で処理 |
+| JSON | ujson |
+| エラー | `Diagnostic` sealed trait |
+| 埋め込みリソース | `scala.io.Source.fromResource` |
+| バックエンド | `trait Backend` |
 
 ### 決定性の維持
 
