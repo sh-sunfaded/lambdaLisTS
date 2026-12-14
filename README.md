@@ -145,6 +145,45 @@ op の意味:
 - `quit`: 終了します
 - 未知の op や不正な JSON 行も `ok: false` + `errors` で応答します
 
+## Scala 版（lists-core / lists-cli）
+
+Rust 版と同じ λ LisTS v0.3 を Scala 3 (JVM) で実装したものです。仕様は `docs/spec-v0.3.md`。
+v0.3 にない Rust 版の拡張（char / map / set / ref / builder / bytes / letrec / `obj->map` / 組み込みエフェクト）は未対応です。
+
+### 動作環境
+JDK 21 以上、sbt 2.x（Scala 3.9.0）、生成 JS の実行用に Node.js。
+
+### ビルドとテスト
+
+```bash
+sbt test
+```
+
+```bash
+SBT=sbt bash scripts/lists-smoke-scala.sh
+```
+
+`sbt test` は core + cli の ScalaTest / ScalaCheck、スモークスクリプトは CLI 26 件（`SMOKE: 26/26`）です。
+
+### CLI の実行
+コマンドは Rust 版と同じです（`check` / `compile` / `run` / `fmt` / `repl`）。`run` は Scala 版のみで、import 先も含めて一時ディレクトリへ compile し実行結果を出力します。
+
+```bash
+sbt "cli/run compile tests/fixtures/money.lts --out out"
+sbt "cli/run run --backend mock tests/fixtures/fact.lts"
+sbt "cli/run run --backend js tests/fixtures/fact.lts"
+sbt "cli/run fmt tests/fixtures/money.lts"
+sbt "cli/run repl --host mock --seed 42"
+```
+
+`run --backend mock` はインタープリタで example を評価し、`--backend js` は生成 JS を Node で実行します。
+
+- 終了コード: 診断にエラーがあれば 1、引数不正（未知の `--backend` / `--host`、不正な `--seed`）は 2。
+- 深い再帰のため JVM は `-Xss512m` で動かします（`sbt run` では設定済み）。直接 `java` で起動する場合は `java -Xss512m -cp <クラスパス> lists.cli.Main ...`。
+
+### 構成
+`lists-core` は `lexer` → `parser` → `desugar` → `typeck`（網羅性検査含む）→ `effect` / `module` → `eval` / `backend`（JS・mock）、`fmt`、`repl`、`diag`。`lists-cli` は I/O のみです。
+
 ## 書き方（抜粋）
 
 ```lisp
