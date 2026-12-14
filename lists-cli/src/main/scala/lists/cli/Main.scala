@@ -105,7 +105,7 @@ object Main:
             loop(lists.repl.Repl.create(mode, seed.getOrElse(Rng.DefaultSeed), FileLoader))
             0
 
-  private def compactDiags(ds: Vector[Diagnostic]): String = lists.eval.RustJson.diagnosticsDeclared(DiagJson.diagnostics(ds))
+  private def compactDiags(ds: Vector[Diagnostic]): String = lists.eval.JsonOut.diagnosticsDeclared(DiagJson.diagnostics(ds))
 
   private def parentOf(path: String): String =
     val i = path.lastIndexOf('/')

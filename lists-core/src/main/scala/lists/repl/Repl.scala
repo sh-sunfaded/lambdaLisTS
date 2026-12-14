@@ -25,7 +25,7 @@ final case class Repl(
     aliases: Types.AliasEnv,
     loader: ModuleLoader
 ):
-  import RustJson.*
+  import JsonOut.*
 
   private def errorsJson(ds: Vector[Diagnostic]): String = arr(ds.map(d => sorted(DiagJson.diagnostic(d))))
   private def fail(id: String, ds: Vector[Diagnostic]): String = obj("id" -> id, "ok" -> "false", "errors" -> errorsJson(ds))

@@ -112,7 +112,7 @@ object PropRun:
   def valueSize(v: Value): Int = v match
     case Value.Nil | Value.Bool(_) => 0
     case Value.Dec(s)  => if s == 0 then 0 else 1 + s.abs.toString.length
-    case Value.Num(n)  => if n == 0.0 then 0 else 1 + NumFmt.rust(n.abs).length
+    case Value.Num(n)  => if n == 0.0 then 0 else 1 + NumFmt.shortest(n.abs).length
     case Value.Str(s)  => cpLen(s)
     case Value.Arr(xs) => 1 + xs.map(valueSize).sum
     case Value.Obj(m)  => 1 + m.valuesIterator.map(valueSize).sum
@@ -266,7 +266,7 @@ object PropRun:
 
   /** REPL prop op の応答 JSON 文字列。 */
   def resultJson(id: String, name: String, seed: Long, params: Vector[CParam], body: Core, outcome: Outcome): String =
-    import RustJson.*
+    import JsonOut.*
     outcome match
       case Outcome.Pass(trials) =>
         obj("id" -> id, "ok" -> "true", "prop" -> str(name), "seed" -> uint(seed), "trials" -> int(trials.toLong))

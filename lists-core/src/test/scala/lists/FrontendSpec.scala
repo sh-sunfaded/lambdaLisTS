@@ -7,7 +7,7 @@ import lists.lexer.Lexer
 import lists.parser.Parser
 import org.scalatest.funsuite.AnyFunSuite
 
-/** §2-5: 字句・構文・脱糖。Rust 実装の IR スナップショット（golden）と一致すること。 */
+/** §2-5: 字句・構文・脱糖。IR スナップショット（golden）と一致すること。 */
 class FrontendSpec extends AnyFunSuite:
 
   private def desugarFixture(name: String): (Vector[CoreDef], Vector[Diagnostic]) =
@@ -36,8 +36,8 @@ class FrontendSpec extends AnyFunSuite:
       assert(TS.Serde.defn(d) == expected, s"$fixture ${label(d)}")
     }
 
-  test("money.lts: Core IR が Rust 実装のスナップショットと一致する") { goldenCheck("money.lts") }
-  test("cart.lts: Core IR が Rust 実装のスナップショットと一致する") { goldenCheck("cart.lts") }
+  test("money.lts: Core IR が golden と一致する") { goldenCheck("money.lts") }
+  test("cart.lts: Core IR が golden と一致する") { goldenCheck("cart.lts") }
 
   test("脱糖は決定的") {
     List("money.lts", "cart.lts").foreach { f =>

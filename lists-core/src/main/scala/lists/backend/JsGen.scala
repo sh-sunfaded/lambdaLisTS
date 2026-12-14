@@ -101,7 +101,7 @@ object JsNames:
     case Value.Num(n) =>
       if n.isNaN then "NaN"
       else if n.isInfinity then (if n > 0 then "Infinity" else "-Infinity")
-      else NumFmt.rust(n)
+      else NumFmt.shortest(n)
     case Value.Bool(b) => if b then "true" else "false"
     case Value.Dec(d)  => d.toString + "n"
     case _             => "null"

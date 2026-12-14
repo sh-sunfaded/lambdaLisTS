@@ -103,7 +103,7 @@ object Exhaustive:
       v match
         case Value.Nil    => "nil"
         case Value.Str(s) => Types.jsonString(s)
-        case Value.Num(n) => lists.util.NumFmt.rust(n)
+        case Value.Num(n) => lists.util.NumFmt.shortest(n)
         case Value.Bool(b) => b.toString
         case _            => "nil"
     case CPat.Obj(fs, _) => s"(obj ${fs.map((n, sub) => s"($n ${printPattern(sub)})").mkString(" ")})"

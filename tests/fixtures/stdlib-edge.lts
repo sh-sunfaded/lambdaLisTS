@@ -27,7 +27,7 @@
 (example (= (nth (array 10 20 30) 5) (nth (array 10 20 30) 99)) => true)
 (example (= (nth (array 10 20 30) (/ 0 0)) nil) => true)
 
-;; str の印字規約（§11.6 / 付録C #10。Rust print_value が規範）
+;; str の印字規約（§11.6 / 付録C #10。インタプリタの印字が規範）
 (example (str 1) => "1")
 (example (str -0) => "-0")
 (example (str 0.1) => "0.1")
@@ -52,7 +52,7 @@
 (example (= (array 1) (array 1 2)) => false)
 
 ;; --- 境界ケース追加（M16 採用(4) 詳細: min/max ±0・±Infinity、サロゲートペア、小数添字、str 数値表記・印字）---
-;; min/max: IEEE754 minNum/maxNum（Rust f64::min/max と一致）。±0 の順序と ±Infinity
+;; min/max: IEEE754 minNum/maxNum。±0 の順序と ±Infinity
 (example (str (min -0 0)) => "0")
 (example (str (max -0 0)) => "0")
 (example (str (min 0 -0)) => "-0")

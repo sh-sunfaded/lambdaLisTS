@@ -7,7 +7,7 @@ import lists.module.ModuleLoader
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Paths}
 
-/** テスト共通: フィクスチャ読み込み、ディスクローダ、Rust serde 互換の Core IR JSON。 */
+/** テスト共通: フィクスチャ読み込み、ディスクローダ、golden 形式の Core IR JSON。 */
 object TS:
   def fixturePath(name: String): String = "tests/fixtures/" + name
   def read(path: String): String = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8)
@@ -22,7 +22,7 @@ object TS:
 
   def diagJson(ds: Iterable[Diagnostic]): ujson.Value = DiagJson.diagnostics(ds)
 
-  // ---- Rust serde_json 互換の IR 直列化（golden 比較用） ----
+  // ---- IR の JSON 直列化（golden 比較用） ----
   object Serde:
     def span(s: Span): ujson.Value =
       ujson.Obj("file" -> s.file, "start" -> s.start, "end" -> s.end, "line" -> s.line, "col" -> s.col)
