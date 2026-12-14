@@ -1,1 +1,6 @@
 /target
+target/
+project/target/
+project/project/
+.bsp/
+*.class
