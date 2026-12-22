@@ -62,7 +62,8 @@
                             "span": {
                               "col": 32,
                               "end": 704,
-                              "file": "money.ume",
+                             
+ "file": "money.ume",
                               "line": 21,
                               "start": 703
                             }
@@ -129,7 +130,8 @@
                         {
                           "Var": {
                             "name": "b",
-                            "span": {
+                            "sp
+an": {
                               "col": 32,
                               "end": 757,
                               "file": "money.ume",
@@ -189,7 +191,8 @@
                         {
                           "Lit": {
                             "span": {
-                              "col": 45,
+           
+                   "col": 45,
                               "end": 826,
                               "file": "money.ume",
                               "line": 23,
@@ -271,7 +274,8 @@
       "col": 1,
       "end": 832,
       "file": "money.ume",
-      "line": 18,
+    
+  "line": 18,
       "start": 552
     }
   }
