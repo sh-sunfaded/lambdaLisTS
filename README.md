@@ -1,23 +1,25 @@
 # lambdaLisTS
 
-λ LisTS（仕様: [docs/spec-v0.3.md](docs/spec-v0.3.md)、P0 + P1）の Scala 3 (JVM) 実装です。
-字句解析・パーサ・脱糖 (Core IR)・双方向型検査・網羅性検査・エフェクト/モジュール検査・インタプリタ・JS バックエンド・フォーマッタ・REPL を含みます。
+English | [日本語](README.ja.md)
 
-## 構成
+Scala 3 (JVM) implementation of λ LisTS (specification: [docs/spec-v0.3.md](docs/spec-v0.3.md), P0 + P1).
+Includes lexical analysis, parser, desugaring (Core IR), bidirectional type checking, exhaustiveness checking, effect/module checking, interpreter, JS backend, formatter, and REPL.
 
-| プロジェクト | 内容 |
+## Structure
+
+| Project | Content |
 |---|---|
-| `lists-core` | ライブラリ（`lexer` → `parser` → `desugar` → `typeck`（網羅性検査含む）→ `effect` / `module` → `eval` / `backend`（JS・mock）、`fmt`、`repl`、`diag`） |
-| `lists-cli` | CLI / REPL（I/O のみ。処理ロジックは core） |
+| `lists-core` | Library (`lexer` → `parser` → `desugar` → `typeck` (including exhaustiveness checking) → `effect` / `module` → `eval` / `backend` (JS・mock), `fmt`, `repl`, `diag`) |
+| `lists-cli` | CLI / REPL (I/O only. Processing logic is in core) |
 
-`tests/fixtures` と `tests/golden` はテスト用のソースと期待出力です。
+`tests/fixtures` and `tests/golden` are test sources and expected outputs.
 
-## 動作環境
+## Requirements
 
-- JDK 21 以上、sbt 2.x（Scala 3.9.0）
-- 生成 JS の実行（とそのテスト）に Node.js
+- JDK 21 or later, sbt 2.x (Scala 3.9.0)
+- Node.js for executing generated JS (and its tests)
 
-## ビルドとテスト
+## Build and test
 
 ```bash
 sbt test
@@ -27,11 +29,11 @@ sbt test
 SBT=sbt bash scripts/lists-smoke-scala.sh
 ```
 
-`sbt test` は core + cli の ScalaTest / ScalaCheck（golden 比較、インタプリタと生成 JS の差分テストを含む）、スモークスクリプトは CLI の 26 件（`SMOKE: 26/26`）です。
+`sbt test` runs core + cli ScalaTest / ScalaCheck (including golden comparisons and interpreter vs generated JS differential tests); the smoke script covers 26 CLI cases (`SMOKE: 26/26`).
 
-## 使い方
+## Usage
 
-サブコマンドは `check` / `compile` / `run` / `fmt` / `repl` です。深い再帰のため JVM は `-Xss512m` で動かします（`sbt run` では設定済み）。直接起動する場合は `java -Xss512m -cp <クラスパス> lists.cli.Main ...`。
+Subcommands are `check` / `compile` / `run` / `fmt` / `repl`. Due to deep recursion the JVM runs with `-Xss512m` (already configured with `sbt run`). When launching directly: `java -Xss512m -cp <classpath> lists.cli.Main ...`.
 
 ```bash
 sbt "cli/run compile tests/fixtures/money.lts tests/fixtures/cart.lts --out out"
@@ -41,21 +43,21 @@ sbt "cli/run fmt tests/fixtures/money.lts"
 sbt "cli/run repl --host mock --seed 42"
 ```
 
-### compile — 検査 + バックエンド出力（§10.5）
+### compile — checks + backend output (§10.5)
 
 `compile <files…> [--out dir] [--backend js|mock] [--seed N]`
 
-- 診断は `Diagnostic[]` の JSON を stdout に 1 行で出力します（エラーなしは `[]`）。終了コードは 0（エラーなし）/ 1（エラーあり）/ 2（引数不正：未知の `--backend`、不正な `--seed`）。
-- ファイルごとに `<file>.js` と `<file>.js.map`（source map v3）、および `runtime.js` を出力します。生成 JS は Node でそのまま実行できます（example を評価して結果を表示）。
+- Diagnostics are output to stdout as one-line JSON `Diagnostic[]` (`[]` when there are no errors). Exit codes: 0 (no errors) / 1 (errors) / 2 (bad arguments: unknown `--backend`, invalid `--seed`).
+- Outputs `<file>.js` and `<file>.js.map` (source map v3) per file, plus `runtime.js`. The generated JS runs as-is on Node (evaluates the example and shows the result).
 
 ```bash
 node --enable-source-maps out/cart.js
 ```
 
-- `--seed` は prop のシードとして生成 JS に埋め込まれます。
-- `run` は import 先も含めて一時ディレクトリへ compile して実行します。`--backend mock` はインタプリタで example を評価し、`--backend js` は生成 JS を Node で実行します。
+- `--seed` is embedded in the generated JS as the prop seed.
+- `run` compiles including imports into a temporary directory and executes. `--backend mock` evaluates examples on the interpreter; `--backend js` runs the generated JS on Node.
 
-#### 診断の JSON 形式（§9）
+#### Diagnostic JSON format (§9)
 
 ```json
 [
@@ -70,18 +72,18 @@ node --enable-source-maps out/cart.js
 ]
 ```
 
-- `kind`（kebab-case）: `parse-error`, `type-mismatch`, `unbound-symbol`, `non-exhaustive`, `redundant-arm`, `effect-violation`, `name-convention`, `module-cycle`, `import-not-found` など
-- `span`: `start`/`end` は UTF-8 バイト位置、`line`/`col` は 1 始まり
-- `data`: kind ごとの詳細（`expected`/`actual`、網羅性検査なら `missing` パターン、AST パスなど）
-- `fix`: 自動修正パッチ。`op` は `replace` / `insert` / `delete`、`path` は §10.2 の AST パス
+- `kind` (kebab-case): `parse-error`, `type-mismatch`, `unbound-symbol`, `non-exhaustive`, `redundant-arm`, `effect-violation`, `name-convention`, `module-cycle`, `import-not-found`, etc.
+- `span`: `start`/`end` are UTF-8 byte positions; `line`/`col` are 1-based
+- `data`: per-kind details (`expected`/`actual`, `missing` patterns for exhaustiveness checking, AST paths, etc.)
+- `fix`: auto-fix patch. `op` is `replace` / `insert` / `delete`, `path` is the §10.2 AST path
 
-### fmt — 一貫フォーマット（in-place、§10.3）
+### fmt — consistent formatting (in-place, §10.3)
 
-`fmt <files…>`。インデントは 2 スペース、コメントは保持され、冪等です。パースエラーのあるファイルは変更せず、診断を JSON で出力して終了コード 1 を返します。
+`fmt <files…>`. Indent is 2 spaces, comments are preserved, and it is idempotent. Files with parse errors are left unchanged; diagnostics are output as JSON and exit code 1 is returned.
 
-### repl — JSON Lines REPL（§10.1）
+### repl — JSON Lines REPL (§10.1)
 
-`repl [--host none|mock] [--seed N]`。stdin から 1 行 1 JSON のリクエストを受け、stdout に 1 行 1 JSON で応答します（`quit` のみ応答なしで終了）。
+`repl [--host none|mock] [--seed N]`. Receives one JSON request per line from stdin and responds with one JSON per line on stdout (`quit` alone exits without a response).
 
 ```json
 {"id": 1, "op": "eval", "src": "(defn add (a : number) (b : number) : number (+ a b))"}
@@ -93,19 +95,19 @@ node --enable-source-maps out/cart.js
 {"id": 7, "op": "quit"}
 ```
 
-- `eval`: 定義を追加し、定義名と型を返します（診断があれば `ok: false` と `errors`）
-- `test`: ロード済みの全 `example` を評価します
-- `prop`: prop を評価し、反例と縮小結果・シードを返します
-- `reload`: ファイルを再読み込みします
-- `type-of`: 式の型を返します
-- `host-log`: `--host mock` で記録されたエフェクト呼び出しを返します
+- `eval`: adds definitions and returns definition names and types (if there are diagnostics, `ok: false` and `errors`)
+- `test`: evaluates all loaded `example`s
+- `prop`: evaluates a prop and returns counterexamples, shrink results, and seed
+- `reload`: reloads a file
+- `type-of`: returns the type of an expression
+- `host-log`: returns effect calls recorded with `--host mock`
 
-## 実装メモ
+## Implementation notes
 
-- 純粋関数型で実装しています（`var` / `null` / 例外送出なし。エラーは `Either` と `Diagnostic`）。連想コンテナは `TreeMap` のみで決定的です。乱数は自前の splitmix64 です。
-- 末尾呼び出しは定数スタックで実行されます（§8.5）。
-- v0.3 に含まれない拡張（char / map / set / ref / builder / bytes / letrec など）は未対応です。
+- Implemented in a pure functional style (no `var` / `null` / throwing exceptions. Errors are `Either` and `Diagnostic`). Associative containers are `TreeMap` only, for determinism. Randomness is own splitmix64.
+- Tail calls execute on a constant stack (§8.5).
+- Extensions not included in v0.3 (char / map / set / ref / builder / bytes / letrec etc.) are unsupported.
 
-## ライセンス
+## License
 
-[LICENSE](LICENSE) を参照してください。
+See [LICENSE](LICENSE).
