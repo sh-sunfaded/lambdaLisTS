@@ -480,7 +480,7 @@ type Patch =
 {"id": 1, "op": "eval", "src": "(defn add ...)"}
 {"id": 2, "op": "test"}
 {"id": 3, "op": "prop", "name": "commutative"}
-{"id": 4, "op": "reload", "file": "./cart.lts"}
+{"id": 4, "op": "reload", "file": "./cart.ume"}
 {"id": 5, "op": "type-of", "src": "add"}
 {"id": 6, "op": "host-log"}
 {"id": 7, "op": "quit"}
@@ -529,16 +529,16 @@ ASTノードを一意に指す文字列パス:
 
 JSバックエンドは **ソースマップ v3** を出力し MUST、以下を保証する:
 
-- 実行時エラーのスタックトレースが .lts の行・列を指す。
+- 実行時エラーのスタックトレースが .ume の行・列を指す。
 - `(defn ...)` の関数呼び出しスタックが元の関数名を表示する。
 
 ### 10.5 CLI 一覧
 
 ```
-lists compile <file.lts> [--backend js] [--out <dir>]
-lists fmt <file.lts> [--check]
+lists compile <file.ume> [--backend js] [--out <dir>]
+lists fmt <file.ume> [--check]
 lists repl [--host mock] [--seed <hex>]
-lists test <file.lts>
+lists test <file.ume>
 ```
 
 - `--backend`: バックエンド指定（デフォルト `js`）。環境変数 `LISTS_BACKEND` でも指定可。
@@ -625,7 +625,7 @@ lists test <file.lts>
 ### 12.1 出力形式
 
 - ESM（.mjs または "type": "module" の .js）。
-- 1 .lts → 1 .js + 1 .js.map。
+- 1 .ume → 1 .js + 1 .js.map。
 - 依存関係は相対 import にそのまま写像。
 
 ### 12.2 型消去
@@ -690,11 +690,11 @@ const host = {
 - **T2**: 網羅性検査 — OutOfStock ケース欠如で non-exhaustive エラーと fix テンプレート。
 - **T3**: do の早期リターン — check-non-empty が Err を返すと total が呼ばれずに Err が返る。
 - **T4**: prop の反例（P1へ移動、実評価対応）
-- **T5**: モジュール — money.lts を cart.lts が import。循環参照はエラー。
+- **T5**: モジュール — money.ume を cart.ume が import。循環参照はエラー。
 - **T6**: パーサ回復 — 括弧不足の broken と正常な ok が混在するファイルで ok は定義され、broken にのみエラー。
 - **T7**: エフェクト違反 — `defn pure-run` 内の `log!` 呼び出しが effect-violation エラーとパッチを返す。
 - **T8**: 差分一致 — T1–T7 すべてで、インタープリタと JS バックエンドの出力が構造的に一致。
-- **T9**: source map — JS実行時エラーのスタックトレースが .lts の該当行を指す。
+- **T9**: source map — JS実行時エラーのスタックトレースが .ume の該当行を指す。
 - **T10**: REPL JSON — eval / test / prop / type-of / host-log のJSON入出力が仕様通りに動作。深い再帰の差分一致も含む。
 
 ### P1 テスト（追加）
@@ -706,7 +706,7 @@ const host = {
 - decimal（期待値・混在type-mismatch・0除算）
 - name-convention検出（defn!含む）
 - fmt冪等（effect/decimalリテラル）
-- 後方互換（money.lts）
+- 後方互換（money.ume）
 
 ### 実用スモーク
 
@@ -752,7 +752,7 @@ const host = {
 ## 付録A. 完全な例
 
 ```lisp
-;; money.lts
+;; money.ume
 (type Money (obj (amount : number) (currency : string)))
 
 (export add-money zero)
@@ -774,8 +774,8 @@ const host = {
 ```
 
 ```lisp
-;; cart.lts
-(import "./money.lts" (Money add-money zero))
+;; cart.ume
+(import "./money.ume" (Money add-money zero))
 
 (type CartItem
   (obj (id : string) (price : Money) (qty : number)))

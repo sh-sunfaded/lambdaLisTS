@@ -36,10 +36,10 @@ SBT=sbt bash scripts/lists-smoke-scala.sh
 サブコマンドは `check` / `compile` / `run` / `fmt` / `repl` です。深い再帰のため JVM は `-Xss512m` で動かします（`sbt run` では設定済み）。直接起動する場合は `java -Xss512m -cp <クラスパス> lists.cli.Main ...`。
 
 ```bash
-sbt "cli/run compile tests/fixtures/money.lts tests/fixtures/cart.lts --out out"
-sbt "cli/run run --backend mock tests/fixtures/fact.lts"
-sbt "cli/run run --backend js tests/fixtures/fact.lts"
-sbt "cli/run fmt tests/fixtures/money.lts"
+sbt "cli/run compile tests/fixtures/money.ume tests/fixtures/cart.ume --out out"
+sbt "cli/run run --backend mock tests/fixtures/fact.ume"
+sbt "cli/run run --backend js tests/fixtures/fact.ume"
+sbt "cli/run fmt tests/fixtures/money.ume"
 sbt "cli/run repl --host mock --seed 42"
 ```
 
@@ -64,7 +64,7 @@ node --enable-source-maps out/cart.js
   {
     "kind": "type-mismatch",
     "severity": "error",
-    "span": { "file": "test.lts", "start": 20, "end": 28, "line": 1, "col": 21 },
+    "span": { "file": "test.ume", "start": 20, "end": 28, "line": 1, "col": 21 },
     "message": "型が一致しません: 期待 number、実際 (Result string ?2)",
     "data": { "expected": "number", "actual": "(Result string ?2)", "path": "(defn f).body" },
     "fix": { "op": "replace", "path": "(defn f).body", "template": "number" }
@@ -89,7 +89,7 @@ node --enable-source-maps out/cart.js
 {"id": 1, "op": "eval", "src": "(defn add (a : number) (b : number) : number (+ a b))"}
 {"id": 2, "op": "test"}
 {"id": 3, "op": "prop", "name": "add-money commutative", "seed": 42}
-{"id": 4, "op": "reload", "file": "./tests/fixtures/cart.lts"}
+{"id": 4, "op": "reload", "file": "./tests/fixtures/cart.ume"}
 {"id": 5, "op": "type-of", "src": "add"}
 {"id": 6, "op": "host-log"}
 {"id": 7, "op": "quit"}

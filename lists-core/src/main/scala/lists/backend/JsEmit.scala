@@ -296,7 +296,7 @@ object JsEmit:
       val valueNames = names.filterNot(n => input.typeNames.contains(n)).map(jsName)
       if valueNames.isEmpty then unit
       else
-        val jsPath = (if path.endsWith(".lts") then path.dropRight(4) else path) + ".js"
+        val jsPath = (if path.endsWith(".ume") then path.dropRight(4) else path) + ".js"
         seq(mark(span, None), line(s"import { ${valueNames.mkString(", ")} } from ${Types.jsonString(jsPath)};"))
     case CoreDef.Prop(name, params, body, _, _) =>
       addProp(PropSpec(name, params, body, "")).flatMap { idx =>

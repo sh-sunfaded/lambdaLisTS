@@ -14,7 +14,7 @@
     "span": {
       "col": 1,
       "end": 16,
-      "file": "bad-name.lts",
+      "file": "bad-name.ume",
       "line": 1,
       "start": 0
     }
@@ -34,7 +34,7 @@
     "span": {
       "col": 1,
       "end": 55,
-      "file": "bad-name.lts",
+      "file": "bad-name.ume",
       "line": 2,
       "start": 17
     }

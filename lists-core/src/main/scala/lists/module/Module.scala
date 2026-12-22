@@ -24,7 +24,7 @@ object ModuleLoader:
     def exists(path: String): Boolean = files.contains(path)
     def read(path: String): Option[String] = files.get(path)
 
-/** import パス解決（§3.8）: `./` `../` の相対のみ。`.lts` を補う。 */
+/** import パス解決（§3.8）: `./` `../` の相対のみ。`.ume` を補う。 */
 object ModulePaths:
   private def normalize(path: String): String =
     val abs = path.startsWith("/")
@@ -44,7 +44,7 @@ object ModulePaths:
       val joined = if parent.isEmpty then importPath else parent + "/" + importPath
       val absolute = if joined.startsWith("/") || cwd.isEmpty then joined else cwd + "/" + joined
       val s = normalize(absolute)
-      Some(if s.endsWith(".lts") then s else s + ".lts")
+      Some(if s.endsWith(".ume") then s else s + ".ume")
 
 final case class ModuleInfo(exports: Vector[String], valueNames: Set[String], typeNames: Set[String], effectNames: Set[String])
 
