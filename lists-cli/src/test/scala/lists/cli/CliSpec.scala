@@ -35,16 +35,17 @@ class CliSpec extends AnyFunSuite:
   private def tmp(): String = Files.createTempDirectory("lists-cli").toString
   private val F = "tests/fixtures/"
 
-  test("S1: compile money.lts → exit 0, [] , js+map+runtime 生成") {
+  test("S1: compile money.ume → exit 0, [] , js+map+runtime 生成") {
     val d = tmp()
-    val r = cli("", "compile", F + "money.lts", "--out", d)
+    val r = cli("", "compile", F + "money.ume", "--out", d)
     assert(r.code == 0 && r.out.trim == "[]")
     List("money.js", "money.js.map", "runtime.js").foreach(f => assert(Files.exists(java.nio.file.Paths.get(d, f)), f))
   }
 
-  test("S3-S6: 診断の kind と exit 1") {
+  test("S3-
+S6: 診断の kind と exit 1") {
     val d = tmp()
-    List("broken.lts" -> "parse-error", "stock.lts" -> "non-exhaustive", "effects.lts" -> "effect-violation", "mod-missing.lts" -> "import-not-found").foreach {
+    List("broken.ume" -> "parse-error", "stock.ume" -> "non-exhaustive", "effects.ume" -> "effect-violation", "mod-missing.ume" -> "import-not-found").foreach {
       case (f, k) =>
         val r = cli("", "compile", F + f, "--out", d)
         assert(r.code == 1 && r.out.contains(s""""kind":"$k""""), f)
@@ -52,19 +53,19 @@ class CliSpec extends AnyFunSuite:
   }
 
   test("S14/S25/S26: 不正引数は exit 2") {
-    assert(cli("", "compile", F + "money.lts", "--backend", "bogus").code == 2)
-    assert(cli("", "compile", F + "money.lts", "--seed", "abc").code == 2)
+    assert(cli("", "compile", F + "money.ume", "--backend", "bogus").code == 2)
+    assert(cli("", "compile", F + "money.ume", "--seed", "abc").code == 2)
     assert(cli("", "repl", "--host", "bogus").code == 2)
   }
 
   test("fmt: 冪等で、パースエラーは exit 1") {
-    val f = java.nio.file.Paths.get(tmp(), "m.lts")
-    Files.writeString(f, Files.readString(java.nio.file.Paths.get(F + "money.lts")))
+    val f = java.nio.file.Paths.get(tmp(), "m.ume")
+    Files.writeString(f, Files.readString(java.nio.file.Paths.get(F + "money.ume")))
     assert(cli("", "fmt", f.toString).code == 0)
     val a = Files.readString(f)
     assert(cli("", "fmt", f.toString).code == 0)
     assert(Files.readString(f) == a)
-    assert(cli("", "fmt", F + "broken.lts").code == 1)
+    assert(cli("", "fmt", F + "broken.ume").code == 1)
   }
 
   test("REPL: eval / type-of / quit") {
@@ -80,18 +81,19 @@ class CliSpec extends AnyFunSuite:
 
   test("T8: インタープリタ(mock)と Node 上の生成 JS の example 値が一致") {
     List("decimal-edge", "deep-add", "do-io", "effect-run", "fact", "stdlib-edge", "tail-self", "tail-mutual", "option-raw").foreach { n =>
-      val js = cli("", "run", "--backend", "js", F + n + ".lts")
-      val mk = cli("", "run", "--backend", "mock", F + n + ".lts")
+      val js = cli("", "run", "--backend", "js", F + n + ".ume")
+      val mk = cli("", "run", "--backend", "mock", F + n + ".ume")
       assert(js.code == 0 && mk.code == 0, n)
       val jsEx = examples(js.out)
       val mkEx = examples(mk.out)
-      assert(jsEx.takeRight(mkEx.length) == mkEx, n)
+      assert(jsEx.t
+akeRight(mkEx.length) == mkEx, n)
     }
   }
 
   test("T8: 生成 JS を Node で直接実行（S17/S19/S20 相当）") {
     val d = tmp()
-    assert(cli("", "compile", F + "stdlib-edge.lts", "--out", d).code == 0)
+    assert(cli("", "compile", F + "stdlib-edge.ume", "--out", d).code == 0)
     val p = new ProcessBuilder("node", java.nio.file.Paths.get(d, "stdlib-edge.js").toString).redirectErrorStream(true).start()
     val out = new String(p.getInputStream.readAllBytes(), StandardCharsets.UTF_8)
     assert(p.waitFor() == 0)

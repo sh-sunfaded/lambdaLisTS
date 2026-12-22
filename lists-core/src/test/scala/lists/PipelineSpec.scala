@@ -33,47 +33,48 @@ class PipelineSpec extends AnyFunSuite with ScalaCheckPropertyChecks:
 
   // ---- §8 eval ----
   test("example の評価: fact / tail-self(1e6) / deep-add / tail-mutual は定数スタックで完走する") {
-    assert(!mockOut("fact.lts").contains("FAIL"))
-    List("tail-self.lts", "deep-add.lts", "tail-mutual.lts").foreach { n =>
+    assert(!mockOut("fact.ume").contains("FAIL"))
+    List("tail-self.ume", "deep-add.ume", "tail-mutual.ume").foreach { n =>
       assert(!mockOut(n).contains("FAIL"), n)
     }
   }
 
   test("stdlib-edge: 70 例すべて ok、decimal-edge も ok") {
-    val out = mockOut("stdlib-edge.lts").linesIterator.toVector
+    val out = mockOut("stdlib-edge.ume").linesIterator.toVector
     assert(out.length == 70)
     assert(out.forall(_.contains(": ok ")))
-    assert(!mockOut("decimal-edge.lts").contains("FAIL"))
+    assert(!mockOut("decimal-edge.ume").contains("FAIL"))
   }
 
   test("effect-mock / do-io / option-raw は ok") {
-    List("effect-mock.lts", "do-io.lts", "option-raw.lts").foreach(n => assert(!mockOut(n).contains("FAIL"), n))
+    List("effect-mock.ume", "do-io.ume", "option-raw.ume").foreach(
+n => assert(!mockOut(n).contains("FAIL"), n))
   }
 
   // ---- §10.3 fmt ----
   test("fmt: 冪等・AST 保存・パースエラーは原文返却") {
-    List("money.lts", "cart.lts", "fact.lts", "stdlib-edge.lts", "decimal-edge.lts", "do-io.lts").foreach { n =>
+    List("money.ume", "cart.ume", "fact.ume", "stdlib-edge.ume", "decimal-edge.ume", "do-io.ume").foreach { n =>
       val src = TS.fixture(n)
       val once = Fmt.formatSource(src, n)
       assert(once.diagnostics.isEmpty, n)
       val twice = Fmt.formatSource(once.output, n)
       assert(twice.output == once.output, s"idempotent $n")
     }
-    val bad = TS.fixture("broken.lts")
-    val r = Fmt.formatSource(bad, "broken.lts")
+    val bad = TS.fixture("broken.ume")
+    val r = Fmt.formatSource(bad, "broken.ume")
     assert(r.output == bad && r.diagnostics.nonEmpty)
   }
 
-  test("fmt: money.fmt.lts golden と一致") {
-    assert(Fmt.formatSource(TS.fixture("money.lts"), "money.lts").output == TS.read("tests/golden/money.fmt.lts"))
+  test("fmt: money.fmt.ume golden と一致") {
+    assert(Fmt.formatSource(TS.fixture("money.ume"), "money.ume").output == TS.read("tests/golden/money.fmt.ume"))
   }
 
   test("ScalaCheck: 文字列リテラルの fmt 出力は再パースしても同一") {
     forAll(Gen.listOf(Gen.oneOf(Gen.alphaNumChar, Gen.const('"'), Gen.const('\\'), Gen.const('\n'), Gen.const('あ'))).map(_.mkString)) { s =>
       val src = s"(example ${Fmt.printStringLit(s)} => ${Fmt.printStringLit(s)})\n"
-      val a = Fmt.formatSource(src, "t.lts")
+      val a = Fmt.formatSource(src, "t.ume")
       assert(a.diagnostics.isEmpty)
-      assert(Fmt.formatSource(a.output, "t.lts").output == a.output)
+      assert(Fmt.formatSource(a.output, "t.ume").output == a.output)
     }
   }
 
@@ -97,11 +98,12 @@ class PipelineSpec extends AnyFunSuite with ScalaCheckPropertyChecks:
 
   // ---- §12 JS バックエンド: golden 一致 ----
   private def compileFixture(name: String): CompileResult =
-    JsBackend.compile(Vector(SourceFile(Ws + name, name)), mem, 0xC0FFEEL)
+    JsBackend.compile(Vector(SourceFile(W
+s + name, name)), mem, 0xC0FFEEL)
 
   test("JS: .js.map は golden とバイト一致（money/cart/decimal-edge/effect-run）") {
     List("money", "cart", "decimal-edge", "effect-run").foreach { n =>
-      val c = compileFixture(n + ".lts")
+      val c = compileFixture(n + ".ume")
       assert(c.diagnostics.isEmpty, n)
       val m = c.files.find(_.name == n + ".js.map").map(_.content).getOrElse(fail("no map"))
       assert(ujson.read(m) == ujson.read(TS.read(s"tests/golden/$n.js.map")), n)
@@ -110,14 +112,14 @@ class PipelineSpec extends AnyFunSuite with ScalaCheckPropertyChecks:
 
   test("JS: .js は golden と一致（decimal-edge / effect-run）") {
     List("decimal-edge", "effect-run").foreach { n =>
-      val c = compileFixture(n + ".lts")
+      val c = compileFixture(n + ".ume")
       val js = c.files.find(_.name == n + ".js").map(_.content).getOrElse(fail("no js"))
       assert(js == TS.read(s"tests/golden/$n.js"), n)
     }
   }
 
   test("JS: runtime.js は 3 エクスポートのみ") {
-    val c = compileFixture("fact.lts")
+    val c = compileFixture("fact.ume")
     val rt = c.files.find(_.name == "runtime.js").map(_.content).getOrElse(fail("no runtime"))
     assert(rt.contains("ok") && rt.contains("err") && rt.contains("structuralEqual"))
   }
@@ -141,7 +143,8 @@ class PipelineSpec extends AnyFunSuite with ScalaCheckPropertyChecks:
     assert(rs(0) == ujson.Obj("id" -> 1, "ok" -> true, "defined" -> "add", "type" -> "(fn (number number) : number)"))
     assert(rs(1)("ok").bool == false && rs(1)("errors")(0)("kind").str == "type-mismatch")
     assert(rs(2)("type").str == "(fn (number number) : number)")
-  }
+ 
+ }
 
   test("REPL: prop は同一シードで再現し、反例を報告できる") {
     val defs = """{"id":1,"op":"eval","src":"(defn inc (x : number) : number (+ x 1))\n(prop \"inc-gt\" (forall [(x : number)] (= (+ x 0) x)))\n(prop \"always-false\" (forall [(x : number)] (< (inc x) x)))"}"""

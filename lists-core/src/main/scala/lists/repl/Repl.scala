@@ -47,7 +47,8 @@ final case class Repl(
       case Some(req) =>
         val idV: ujson.Value = req.objOpt.flatMap(_.get("id")).getOrElse(ujson.Null)
         val id = ujson.write(idV)
-        def field(k: String): Option[ujson.Value] = req.objOpt.flatMap(_.get(k))
+        def field(k:
+ String): Option[ujson.Value] = req.objOpt.flatMap(_.get(k))
         def strField(k: String): String = field(k).flatMap(_.strOpt).getOrElse("")
         field("op").flatMap(_.strOpt) match
           case Some("quit")     => (None, this)
@@ -63,7 +64,7 @@ final case class Repl(
             (Some(failMsg(id, "parse-error", s"unknown op: ${other.getOrElse("")}")), this)
 
   private def evalOp(id: String, src: String): (String, Repl) =
-    val (program, parseDiags) = Parser.parseProgram(Lexer.tokenize(src, "repl.lts"))
+    val (program, parseDiags) = Parser.parseProgram(Lexer.tokenize(src, "repl.ume"))
     if parseDiags.nonEmpty then (fail(id, parseDiags), this)
     else
       val ds = Desugar.desugar(program)
@@ -78,7 +79,8 @@ final case class Repl(
           ds.defs.reverseIterator.collectFirst { case d: CoreDef.Defn => d.name } match
             case Some(name) =>
               val tstr = result.valueTypes.get(name) match
-                case Some(t) => Types.printType(Types.normalizeType(t, result.typeAliases), result.typeAliases)
+                case Some(t) => Types.printType(Types.normalizeType(t, resu
+lt.typeAliases), result.typeAliases)
                 case None    => "?"
               (obj("id" -> id, "ok" -> "true", "defined" -> str(name), "type" -> str(tstr)), next)
             case None => (obj("id" -> id, "ok" -> "true"), next)
@@ -111,7 +113,8 @@ final case class Repl(
     if mockActive then
       obj("id" -> id, "ok" -> "true", "host" -> str("mock"),
         "calls" -> arr(hostLog.map(c => obj("effect" -> str(c.effect), "args" -> arr(c.args.map(a => str(Values.print(a))))))))
-    else obj("id" -> id, "ok" -> "true", "host" -> str(hostMode.name), "calls" -> "[]")
+    else obj("id" -> id, "ok" -> "tru
+e", "host" -> str(hostMode.name), "calls" -> "[]")
 
   private def reloadOp(id: String, file: String): (String, Repl) =
     val abs = if file.startsWith("/") || loader.cwd.isEmpty then file else loader.cwd + "/" + file
@@ -126,7 +129,7 @@ final case class Repl(
         case Left(e) => (failMsg(id, "internal-error", e.message), copy(cache = cache1))
 
   private def typeOfOp(id: String, src: String): (String, Repl) =
-    val (exprOpt, diags) = Parser.parseExpr(src, "repl.lts")
+    val (exprOpt, diags) = Parser.parseExpr(src, "repl.ume")
     if diags.nonEmpty then (fail(id, diags), this)
     else
       exprOpt match
@@ -142,4 +145,4 @@ final case class Repl(
 
 object Repl:
   def create(mode: Host.Mode, seed: Long, loader: ModuleLoader): Repl =
-    Repl(Vector.empty, "repl.lts", Interp.stdlibGlobals, ModuleCache.empty, mode, false, Vector.empty, seed, Keys.emptyMap, loader)
+    Repl(Vector.empty, "repl.ume", Interp.stdlibGlobals, ModuleCache.empty, mode, false, Vector.empty, seed, Keys.emptyMap, loader)
