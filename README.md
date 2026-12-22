@@ -1,8 +1,8 @@
-# lambdaLisTS
+# UmeLisp
 
 English | [日本語](README.ja.md)
 
-Scala 3 (JVM) implementation of λ LisTS (specification: [docs/spec-v0.3.md](docs/spec-v0.3.md), P0 + P1).
+Scala 3 (JVM) implementation of UmeLisp (specification: [docs/spec-v0.3.md](docs/spec-v0.3.md), P0 + P1).
 Includes lexical analysis, parser, desugaring (Core IR), bidirectional type checking, exhaustiveness checking, effect/module checking, interpreter, JS backend, formatter, and REPL.
 
 ## Structure
