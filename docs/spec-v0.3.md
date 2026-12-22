@@ -1,4 +1,6 @@
-# λ LisTS 言語仕様 v0.3 (P0 + P1)
+# UmeLisp 言語仕様 v0.3 (P0 + P1)
+
+> 2026-12-23 に λ LisTS から UmeLisp へ改名（表記のみ。言語規定に変更なし）。
 
 Status: Normative（規範）
 Version: v0.3 (P0 + P1 完了版)
@@ -452,7 +454,7 @@ type Patch =
 ### 9.3 fix テンプレートの規約
 
 - path は ASTパス（§10.2）。
-- template は LisTSソース。AIがそのまま貼れる。
+- template は UmeLispソース。AIがそのまま貼れる。
 - 型不一致: 期待型のプレースホルダを含むテンプレート。
 - 網羅性不足: 不足アームのテンプレート。
 - エフェクト違反: `defn!` への変更テンプレート。
