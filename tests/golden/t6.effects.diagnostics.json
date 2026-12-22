@@ -16,7 +16,7 @@
     "span": {
       "col": 3,
       "end": 185,
-      "file": "effects.lts",
+      "file": "effects.ume",
       "line": 5,
       "start": 147
     }
@@ -37,7 +37,7 @@
     "span": {
       "col": 8,
       "end": 172,
-      "file": "effects.lts",
+      "file": "effects.ume",
       "line": 6,
       "start": 158
     }

@@ -1,0 +1,4 @@
+;; 未 export の hidden を import → not-exported
+(import "./mod-pub.ume" (hidden))
+
+(defn f () : number (hidden))

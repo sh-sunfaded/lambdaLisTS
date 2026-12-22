@@ -1,0 +1,3 @@
+;; cycle-b.ume
+(import "./cycle-a.ume" (g))
+(defn f (x : number) : number (g x))

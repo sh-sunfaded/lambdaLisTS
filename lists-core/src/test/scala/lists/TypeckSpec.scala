@@ -11,7 +11,7 @@ class TypeckSpec extends AnyFunSuite:
   private def checkFixture(name: String): ModuleResult =
     Checker.checkFile(TS.fixturePath(name), ModuleCache.empty, TS.Disk)._1
 
-  private def checkSrc(src: String): ModuleResult = checkSrcAs(src, "test.lts")
+  private def checkSrc(src: String): ModuleResult = checkSrcAs(src, "test.ume")
 
   private def checkSrcAs(src: String, file: String): ModuleResult =
     Checker.checkSource(src, file, ModuleCache.empty, lists.module.ModuleLoader.none)._1
@@ -35,7 +35,7 @@ class TypeckSpec extends AnyFunSuite:
   private def sortedKeys(v: ujson.Value): ujson.Value = v // ujson.Obj の等価性はキー順に依存しない
 
   test("money / cart: 型は golden と一致し、診断はゼロ") {
-    List("money.lts", "cart.lts").foreach { f =>
+    List("money.ume", "cart.ume").foreach { f =>
       val r = checkFixture(f)
       assert(r.diagnostics.isEmpty, s"$f: ${r.diagnostics}")
       val types = ujson.Obj.from(Checker.typeOfAll(r).toVector.map { case (k, v) => k -> ujson.Str(v) })
@@ -44,8 +44,9 @@ class TypeckSpec extends AnyFunSuite:
   }
 
   test("name-convention golden") {
-    val r = checkSrcAs("(export badName)\n(defn badName (x : number) : number x)\n", "bad-name.lts")
-    val nc = r.diagnostics.filter(_.kind == DiagKind.NameConvention)
+    val r = checkSrcAs("(export badName)\n(defn badName (x : number) : number x)\n", "bad-name.ume")
+    val nc = r.diagnostics.filter(_.kind == D
+iagKind.NameConvention)
     assert(nc.length == 2)
     assert(nc.forall(d => d.fix.exists { case Patch.Replace(_, t) => t == "bad-name"; case _ => false }))
     assert(TS.diagJson(r.diagnostics) == TS.golden("name-convention.diagnostics.json"))
@@ -62,8 +63,8 @@ class TypeckSpec extends AnyFunSuite:
     assert(TS.diagJson(r.diagnostics) == TS.golden("failure.type-mismatch.json"))
   }
 
-  test("T2: stock.lts の網羅性エラー（不足パターンと fix テンプレート）") {
-    val r = checkFixture("stock.lts")
+  test("T2: stock.ume の網羅性エラー（不足パターンと fix テンプレート）") {
+    val r = checkFixture("stock.ume")
     val d = r.diagnostics.find(_.kind == DiagKind.NonExhaustive).getOrElse(fail("none"))
     assert(d.severity == Severity.Error)
     assert(d.data.exists(_("missing").arr.map(_.str).toVector == Vector("(obj (tag \"OutOfStock\"))")))
@@ -71,8 +72,8 @@ class TypeckSpec extends AnyFunSuite:
     assert(normalized(r.diagnostics) == TS.golden("t2.stock.diagnostics.json"))
   }
 
-  test("T6: effects.lts のエフェクト違反（defn! への置換 fix）。メッセージ文言は比較しない") {
-    val r = checkFixture("effects.lts")
+  test("T6: effects.ume のエフェクト違反（defn! への置換 fix）。メッセージ文言は比較しない") {
+    val r = checkFixture("effects.ume")
     val d = r.diagnostics.find(_.kind == DiagKind.EffectViolation).getOrElse(fail("none"))
     assert(d.message.contains("log!"))
     assert(d.fix.contains(Patch.Replace("(defn pure-run)", "defn!")))
@@ -82,20 +83,21 @@ class TypeckSpec extends AnyFunSuite:
     assert(drop(normalized(r.diagnostics)) == drop(TS.golden("t6.effects.diagnostics.json")))
   }
 
-  test("T4: モジュール import / 循環検出 / not-exported / import-not-found") {
-    assert(checkFixture("money.lts").diagnostics.isEmpty)
-    assert(checkFixture("cart.lts").diagnostics.isEmpty)
-    List("cycle-a.lts", "cycle-b.lts").foreach { n =>
+  test("T4: モジ
+ュール import / 循環検出 / not-exported / import-not-found") {
+    assert(checkFixture("money.ume").diagnostics.isEmpty)
+    assert(checkFixture("cart.ume").diagnostics.isEmpty)
+    List("cycle-a.ume", "cycle-b.ume").foreach { n =>
       assert(kinds(checkFixture(n)).contains(DiagKind.ModuleCycle), n)
     }
-    assert(kinds(checkFixture("mod-missing.lts")).contains(DiagKind.ImportNotFound))
-    assert(kinds(checkFixture("mod-use-bad.lts")).contains(DiagKind.NotExported))
-    assert(checkFixture("mod-use-ok.lts").diagnostics.isEmpty)
-    assert(checkFixture("mod-use-type.lts").diagnostics.isEmpty)
+    assert(kinds(checkFixture("mod-missing.ume")).contains(DiagKind.ImportNotFound))
+    assert(kinds(checkFixture("mod-use-bad.ume")).contains(DiagKind.NotExported))
+    assert(checkFixture("mod-use-ok.ume").diagnostics.isEmpty)
+    assert(checkFixture("mod-use-type.ume").diagnostics.isEmpty)
   }
 
   test("T3: do の早期 return — cart-spy は診断ゼロ") {
-    assert(checkFixture("cart-spy.lts").diagnostics.isEmpty)
+    assert(checkFixture("cart-spy.ume").diagnostics.isEmpty)
   }
 
   test("双方向型検査: 算術・比較・if・match・Result 伝播") {
@@ -116,7 +118,8 @@ class TypeckSpec extends AnyFunSuite:
   test("Maranget 網羅性: union 残り・リテラル・配列・or パターン") {
     val ok = checkSrc("(type T (union (obj (tag \"A\")) (obj (tag \"B\"))))\n(defn f (t : T) : number (match t [(obj (tag \"A\")) 1] [(obj (tag \"B\")) 2]))")
     assert(ok.diagnostics.isEmpty, ok.diagnostics.toString)
-    val bad = checkSrc("(type T (union (obj (tag \"A\")) (obj (tag \"B\"))))\n(defn f (t : T) : number (match t [(obj (tag \"A\")) 1]))")
+    val bad = checkSrc(
+"(type T (union (obj (tag \"A\")) (obj (tag \"B\"))))\n(defn f (t : T) : number (match t [(obj (tag \"A\")) 1]))")
     assert(kinds(bad).contains(DiagKind.NonExhaustive))
     val redundant = checkSrc("(defn f (x : number) : number (match x [_ 1] [0 2]))")
     assert(kinds(redundant).contains(DiagKind.RedundantArm))
@@ -145,7 +148,8 @@ class TypeckSpec extends AnyFunSuite:
   test("§9: 重複定義・型構文エラー・prop/example の型検査") {
     assert(kinds(checkSrc("(defn f () : number 1)\n(defn f () : number 2)")).contains(DiagKind.DuplicateDefinition))
     assert(checkSrc("(example (+ 1 2) => 3)").diagnostics.isEmpty)
-    assert(kinds(checkSrc("(example (+ 1 2) => \"x\")")).contains(DiagKind.TypeMismatch))
+    assert(kinds(checkSrc("(example
+ (+ 1 2) => \"x\")")).contains(DiagKind.TypeMismatch))
     assert(kinds(checkSrc("(prop \"p\" (forall [(x : number)] (+ x 1)))")).contains(DiagKind.TypeMismatch))
   }
 
