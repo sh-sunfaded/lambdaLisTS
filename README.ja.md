@@ -1,8 +1,8 @@
-# lambdaLisTS
+# UmeLisp
 
 [English](README.md) | 日本語
 
-λ LisTS（仕様: [docs/spec-v0.3.md](docs/spec-v0.3.md)、P0 + P1）の Scala 3 (JVM) 実装です。
+UmeLisp（仕様: [docs/spec-v0.3.md](docs/spec-v0.3.md)、P0 + P1）の Scala 3 (JVM) 実装です。
 字句解析・パーサ・脱糖 (Core IR)・双方向型検査・網羅性検査・エフェクト/モジュール検査・インタプリタ・JS バックエンド・フォーマッタ・REPL を含みます。
 
 ## 構成
