@@ -8,7 +8,7 @@
     "fix": {
       "op": "replace",
       "path": "(defn f).body",
-      "template": "number"
+      "template": "0"
     },
     "kind": "type-mismatch",
     "message": "型が一致しません: 期待 number、実際 (Result string ?2)",

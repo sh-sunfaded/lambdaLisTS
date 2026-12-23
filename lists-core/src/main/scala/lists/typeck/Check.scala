@@ -103,11 +103,43 @@ object Checker:
     val lex = Lexer.tokenize(src, file)
     val parsed = Parser.parseProgram(lex)
     val (program, parseDiags) = parsed
-    val defs = Desugar.desugar(program).defs
-    val (res, cache2) = checkProgram(defs, file, cache, loader)
+    val ds = Desugar.desugar(program)
+    val (res, cache2) = checkProgram(ds.defs, file, cache, loader)
     val typeNames = res.typeAliases.keySet.toSet
     val nameDiags = Names.check(program, typeNames)
-    (res.copy(diagnostics = parseDiags ++ res.diagnostics ++ nameDiags), cache2)
+    val withFixes = res.diagnostics.map(d => effectFix(src, ds.defs, res, d))
+    (res.copy(diagnostics = Diagnostics.normalize(parseDiags ++ ds.diagnostics ++ withFixes ++ nameDiags)), cache2)
+
+  /** §9.3: エフェクト違反の fix を「そのまま貼れる」defn! 版のフォーム全体に差し替える。
+    * 直接呼ぶユーザー宣言エフェクトがあり、第1引数が obj でなければ host 引数も先頭に足す（§12.6）。 */
+  private def effectFix(src: String, defs: Vector[CoreDef], res: ModuleResult, d: Diagnostic): Diagnostic =
+    d.fix match
+      case Some(Patch.Replace(path, "defn!")) if d.kind == DiagKind.EffectViolation =>
+        defs.collectFirst { case df: CoreDef.Defn if df.path == path && df.pure => df } match
+          case None => d.copy(fix = None)
+          case Some(df) =>
+            val bytes = src.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+            val ok = df.span.start >= 0 && df.span.end <= bytes.length && df.span.start < df.span.end
+            if !ok then d.copy(fix = None)
+            else
+              val text = new String(bytes.slice(df.span.start, df.span.end), java.nio.charset.StandardCharsets.UTF_8)
+              val head = "^\\(defn(\\s+)([^\\s()\\[\\]]+)".r
+              head.findPrefixMatchOf(text) match
+                case None => d.copy(fix = None)
+                case Some(m) =>
+                  val used = Effects.findEffectCalls(df.body).map(_.effect).distinct.filter(res.effects.contains)
+                  val firstIsObj = df.params.headOption.exists(pa =>
+                    Types.normalizeType(pa.ty, res.typeAliases) match
+                      case _: Type.Obj => true
+                      case _           => false)
+                  val hostParam =
+                    if used.isEmpty || firstIsObj then ""
+                    else
+                      val fields = used.map(e => s"($e : ${Types.printTypeSource(res.effects(e), res.typeAliases)})").mkString(" ")
+                      s" (host : (obj $fields))"
+                  val tmpl = "(defn!" + m.group(1) + m.group(2) + hostParam + text.substring(m.end)
+                  d.copy(fix = Some(Patch.Replace(path, tmpl)))
+      case _ => d
 
   def checkFile(path: String, cache: ModuleCache, loader: ModuleLoader): (ModuleResult, ModuleCache) =
     loader.read(path) match
@@ -151,11 +183,15 @@ object Checker:
   private def typeMismatch(span: Span, path: String, expected: Type, actual: Type): Ck[Unit] =
     for
       st <- Ck.get
-      exp = Types.printType(expected, st.aliases)
+      expT = Unify.applySubst(expected, st.subst)
+      exp = Types.printType(expT, st.aliases)
       act = Types.printType(Unify.applySubst(actual, st.subst), st.aliases)
+      // §9.3: fix は貼れるソース。式の位置なら期待型のプレースホルダ値で置換する（引数注釈などの位置には出さない）
+      isExprPath = !path.matches(".*\\.(params|ret)(\\.[0-9]+)?$")
+      fix = if isExprPath then Types.placeholder(expT, st.aliases).map(Patch.Replace(path, _)) else None
       _ <- diag(DiagKind.TypeMismatch, span, s"型が一致しません: 期待 $exp、実際 $act",
         Some(ujson.Obj("path" -> path, "expected" -> exp, "actual" -> act)),
-        Some(Patch.Replace(path, Types.printTypePlain(expected))), Severity.Error)
+        fix, Severity.Error)
     yield ()
 
   private def resolve(t: Type, span: Span, path: String): Ck[Type] =
@@ -238,6 +274,14 @@ object Checker:
         case _ => Ck.pure(())
       }
       exportsRef <- Ck.traverse(defs)(checkTop)
+      // §3.8: export できるのはこのモジュールのスコープにある名前だけ
+      _ <- Ck.foreach(defs.collect { case e: CoreDef.Export => e }) { e =>
+        Ck.get.flatMap { s0 =>
+          Ck.foreach(e.names.filterNot(n => s0.values.contains(n) || s0.aliases.contains(n) || s0.effects.contains(n))) { n =>
+            err(DiagKind.UnboundSymbol, e.span, s"export された '$n' は定義されていません", ujson.Obj("path" -> "(export)", "name" -> n))
+          }
+        }
+      }
       st <- Ck.get
       exports = exportsRef.flatten
       effDiags = Effects.checkEffects(defs, st.defnPurity)
@@ -345,10 +389,21 @@ object Checker:
 
   /** §12.6: defn! の第1引数 host（obj 型）の各ハンドラが effect 宣言のシグネチャと一致するか。 */
   private def checkHostHandlers(paramTypes: Vector[Type], body: Core, path: String): Ck[Unit] =
+    // §12.6: ユーザー宣言エフェクトは第1引数の host（obj）経由でのみ呼べる（グローバル注入禁止 MUST）
+    def userSites: Ck[Vector[lists.effect.EffectCallSite]] =
+      Ck.gets(st => Effects.findEffectCalls(body).filter(site => st.effects.contains(site.effect)))
+    def noHost(why: String): Ck[Unit] =
+      userSites.flatMap { sites =>
+        Ck.foreach(sites) { site =>
+          err(DiagKind.EffectViolation, site.span,
+            s"エフェクト '${site.effect}!' の呼び出しには、defn! の第1引数に host（obj 型）が必要です（$why）",
+            ujson.Obj("path" -> path, "effect" -> site.effect))
+        }
+      }
     paramTypes.headOption match
-      case None => Ck.pure(())
+      case None => Ck.pure(()) // 引数なしは Effects.checkEffects が報告する
       case Some(h) =>
-        prune(h).flatMap {
+        prune(h).flatMap(h1 => Ck.gets(st => Types.normalizeType(h1, st.aliases))).flatMap(prune).flatMap {
           case Type.Obj(fields) =>
             Ck.foreach(Effects.findEffectCalls(body)) { site =>
               Ck.get.flatMap { st =>
@@ -367,7 +422,8 @@ object Checker:
                           ujson.Obj("path" -> path, "effect" -> site.effect))
               }
             }
-          case _ => Ck.pure(())
+          case _: Type.Var => Ck.pure(())
+          case other => noHost(s"第1引数の型が ${Types.printTypePlain(other)} です")
         }
 
   // ---------- 推論 ----------
@@ -376,12 +432,12 @@ object Checker:
     case Core.Lit(v, _) => Ck.pure(litType(v))
     case Core.Var(name, span) =>
       if name == "_" then
-        err(DiagKind.UnboundSymbol, span, "'_' に束縛された値は参照できません", ujson.Obj("path" -> path)).as(Type.Nil)
+        err(DiagKind.UnboundSymbol, span, "'_' に束縛された値は参照できません", ujson.Obj("path" -> path)).flatMap(_ => fresh)
       else
         lookupValue(name).flatMap {
           case Some(t) => Ck.pure(t)
           case None =>
-            err(DiagKind.UnboundSymbol, span, s"未定義のシンボルです: '$name'", ujson.Obj("path" -> path)).as(Type.Nil)
+            err(DiagKind.UnboundSymbol, span, s"未定義のシンボルです: '$name'", ujson.Obj("path" -> path)).flatMap(_ => fresh)
         }
     case Core.Lam(params, ret, body, _, span) =>
       for
@@ -442,13 +498,13 @@ object Checker:
       Ck.get.flatMap { st =>
         st.effects.get(effect) match
           case None =>
-            err(DiagKind.UnknownEffect, span, s"未宣言のエフェクトです: '$effect!'", ujson.Obj("path" -> path)).as(Type.Nil)
+            err(DiagKind.UnknownEffect, span, s"未宣言のエフェクトです: '$effect!'", ujson.Obj("path" -> path)).flatMap(_ => fresh)
           case Some(sig) =>
             prune(sig).flatMap {
               case Type.Fn(fps, fr) =>
                 if fps.length != args.length then
                   err(DiagKind.ArityMismatch, span, s"エフェクト '$effect!' の引数の数が一致しません: 期待 ${fps.length}、実際 ${args.length}",
-                    ujson.Obj("path" -> path, "expected" -> fps.length, "actual" -> args.length)).as(Type.Nil)
+                    ujson.Obj("path" -> path, "expected" -> fps.length, "actual" -> args.length)).flatMap(_ => fresh)
                 else
                   Ck.foreachIdx(args)((a, i) => check(a, fps(i), p(path, "args", i.toString))).flatMap(_ => applyS(fr))
               case other =>
@@ -456,11 +512,18 @@ object Checker:
                   ps <- Ck.traverse(args)(_ => fresh)
                   r <- fresh
                   _ <- typeMismatch(span, path, Type.Fn(ps, r), other)
-                yield Type.Nil
+                yield r
             }
       }
     case Core.Error(message, span) =>
-      err(DiagKind.ParseError, span, message, ujson.Obj("path" -> path)).as(Type.Nil)
+      err(DiagKind.ParseError, span, message, ujson.Obj("path" -> path)).flatMap(_ => fresh)
+
+  /** 引数の数が合わない呼び出しを、期待数のプレースホルダ引数を持つ呼び出しに置き換える fix（§9.3）。 */
+  private def arityFix(f: Core, fps: Vector[Type], path: String): Option[Patch] = f match
+    case Core.Var(name, _) =>
+      val args = fps.map(t => Types.placeholder(t, Types.noAliases))
+      if args.forall(_.isDefined) then Some(Patch.Replace(path, (name +: args.flatten).mkString("(", " ", ")"))) else None
+    case _ => None
 
   private def inferApp(app: Core.App, path: String): Ck[Type] =
     val Core.App(f, args, span) = app
@@ -473,15 +536,23 @@ object Checker:
             if fps.length != args.length then
               diag(DiagKind.ArityMismatch, span, s"引数の数が一致しません: 期待 ${fps.length}、実際 ${args.length}",
                 Some(ujson.Obj("path" -> path, "expected" -> fps.length, "actual" -> args.length)),
-                Some(Patch.Replace(path, Types.printTypePlain(ft))), Severity.Error).as(Type.Nil)
+                arityFix(f, fps, path), Severity.Error).flatMap(_ => fresh)
             else
               Ck.foreachIdx(args)((a, i) => check(a, fps(i), p(path, "args", i.toString))).flatMap(_ => applyS(fr))
+          case v: Type.Var =>
+            for
+              ps <- Ck.traverse(args)(_ => fresh)
+              r <- fresh
+              _ <- unifyC(v, Type.Fn(ps, r))
+              _ <- Ck.foreachIdx(args)((a, i) => check(a, ps(i), p(path, "args", i.toString)))
+              rr <- applyS(r)
+            yield rr
           case other =>
             for
               ps <- Ck.traverse(args)(_ => fresh)
               r <- fresh
               _ <- typeMismatch(span, path, Type.Fn(ps, r), other)
-            yield Type.Nil
+            yield r
       yield r
     f match
       case Core.Var(name, _) =>
@@ -497,7 +568,7 @@ object Checker:
                 case (Type.Dec, Type.Dec) =>
                   Ck.pure(Some(if Set("<", "<=", ">", ">=").contains(name) then Type.Bool else Type.Dec))
                 case (Type.Num, Type.Num) => Ck.pure(None)
-                case _ => typeMismatch(span, path, t1, t2).as(Some(Type.Nil))
+                case _ => typeMismatch(span, path, t1, t2).flatMap(_ => fresh.map(Some(_)))
             yield r
           else Ck.pure(None)
         arithStep.flatMap {
@@ -545,6 +616,17 @@ object Checker:
         case Core.Let(name, rhs, body, _) =>
           infer(rhs, p(path, "rhs")).flatMap(t => withFrame(Map(name -> t))(check(body, expected, p(path, "body"))))
         case d: Core.Do => doCheck(d, expected, path)
+        case Core.App(Core.Var("array", _), args, _) if variadic.contains("array") =>
+          // §5 双方向: 期待型が (Array T) なら各要素を T で検査する（要素側に期待型を伝播）
+          Ck.gets(st => Types.normalizeType(exp, st.aliases)).flatMap(prune).flatMap {
+            case Type.Arr(el) => Ck.foreachIdx(args)((a, i) => check(a, el, p(path, "args", i.toString)))
+            case _ =>
+              for
+                t <- infer(e, path)
+                ok <- unifyC(t, expected)
+                _ <- if ok then Ck.pure(()) else typeMismatch(e.span, path, expected, t)
+              yield ()
+          }
         case m: Core.Match =>
           for
             st <- infer(m.scrutinee, p(path, "scrutinee"))
@@ -618,7 +700,11 @@ object Checker:
                     n <- if b.name != "_" then applyS(okT).flatMap(bound => push(b.name, bound)) else Ck.pure(pushed)
                   yield n
                 case _ =>
-                  fresh.flatMap(okT => typeMismatch(span, bindPath, Type.Res(okT, errT), ti)).as(pushed)
+                  for
+                    okT <- fresh
+                    _ <- typeMismatch(span, bindPath, Type.Res(okT, errT), ti)
+                    n <- if b.name != "_" then push(b.name, okT) else Ck.pure(pushed)
+                  yield n
           r <- loop(i + 1, next)
         yield r
     for
@@ -744,7 +830,7 @@ object Checker:
         else Type.Union(Types.normalizeUnion(ts, aliases))
     case Type.Obj(fs) if fs.contains(name) => Ck.pure(fs.get(name).getOrElse(Type.Nil))
     case _ =>
-      fresh.flatMap(v => typeMismatch(span, path, Type.Obj(TreeMap(name -> v)(using Keys.codePointOrdering)), ot)).as(Type.Nil)
+      fresh.flatMap(v => typeMismatch(span, path, Type.Obj(TreeMap(name -> v)(using Keys.codePointOrdering)), ot)).flatMap(_ => fresh)
 
   /** 式の型だけを推論する（REPL の type-of 用）。 */
   def inferExpr(e: Core, st: CkSt): (Type, CkSt) =

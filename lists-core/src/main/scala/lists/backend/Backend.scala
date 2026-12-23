@@ -40,12 +40,12 @@ object Frontends:
           (ds :+ d, fs, cache)
         case Some(src) =>
           val lex = lists.lexer.Lexer.tokenize(src, sf.path)
-          val (program, parseDiags) = lists.parser.Parser.parseProgram(lex)
-          val ds1 = ds ++ lex.diagnostics ++ parseDiags
+          val (program, _) = lists.parser.Parser.parseProgram(lex)
           val dsr = lists.desugar.Desugar.desugar(program)
+          // 字句・構文・脱糖の診断は checkFile の結果にすでに含まれる（二重に足さない、§9）
           val (checked, cache2) = Checker.checkFile(sf.path, cache, loader)
           val fe = Frontend(sf.path, dsr.defs, checked.typeAliases.keySet.toSet, checked.typeAliases)
-          (ds1 ++ dsr.diagnostics ++ checked.diagnostics, fs :+ fe, cache2)
+          (ds ++ checked.diagnostics, fs :+ fe, cache2)
     }
     val impure = cache.modules.values.flatMap(_.defnPurity.collect { case (n, false) => n }).toSet
     (diags, fes, impure)
@@ -87,7 +87,7 @@ object JsBackend extends Backend:
         case Left(errs) => (out, Left(errs))
         case Right(o)   => (out, Right(o))
     }
-    val diags = results.foldLeft(diags0) { case (ds, (_, r)) => r.fold(ds ++ _, _ => ds) }
+    val diags = Diagnostics.normalize(results.foldLeft(diags0) { case (ds, (_, r)) => r.fold(ds ++ _, _ => ds) })
     val files = results.flatMap { case (out, r) =>
       r.fold(_ => Vector.empty, o =>
         Vector(OutFile(out, o.js), OutFile(out + ".map", o.map)) ++
@@ -105,7 +105,7 @@ object MockBackend extends Backend:
 
   def compile(sources: Vector[SourceFile], loader: ModuleLoader, seed: Long): CompileResult =
     val (diags, _, _) = Frontends.run(sources, loader)
-    CompileResult(Vector.empty, diags, "mock")
+    CompileResult(Vector.empty, Diagnostics.normalize(diags), "mock")
 
   def execute(result: CompileResult, sources: Vector[SourceFile], loader: ModuleLoader, runner: ProcessRunner): Either[String, RunOutput] =
     val start: Either[String, (Vector[CoreDef], Interp.Globals, Set[String])] = Right((Vector.empty, Interp.stdlibGlobals, Set.empty))

@@ -5,11 +5,6 @@
       "expected": "(Result ?2 nil)",
       "path": "(defn pure-run).body.binds.0"
     },
-    "fix": {
-      "op": "replace",
-      "path": "(defn pure-run).body.binds.0",
-      "template": "(Result ?2 nil)"
-    },
     "kind": "type-mismatch",
     "message": "型が一致しません: 期待 (Result ?2 nil)、実際 nil",
     "severity": "error",
@@ -29,7 +24,7 @@
     "fix": {
       "op": "replace",
       "path": "(defn pure-run)",
-      "template": "defn!"
+      "template": "(defn! pure-run (host : (obj (log : (fn (a0 : string) : nil)))) (x : number) : (Result number nil)\n  (do\n    [_ (log! (str x))]\n    (ok x)))"
     },
     "kind": "effect-violation",
     "message": "純粋関数 'pure-run' >本体でエフェクト 'log!' を呼んでいます（defn! が必要です §7.4）",

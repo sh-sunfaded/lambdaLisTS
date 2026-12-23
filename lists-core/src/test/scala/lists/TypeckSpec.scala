@@ -58,7 +58,7 @@ class TypeckSpec extends AnyFunSuite:
     assert(d.kind == DiagKind.TypeMismatch)
     assert(d.data.exists(_("expected").str == "number"))
     assert(d.data.exists(_("actual").str.contains("(Result string")))
-    assert(d.fix.contains(Patch.Replace("(defn f).body", "number")))
+    assert(d.fix.contains(Patch.Replace("(defn f).body", "0")))
     assert(TS.diagJson(r.diagnostics) == TS.golden("failure.type-mismatch.json"))
   }
 
@@ -75,7 +75,16 @@ class TypeckSpec extends AnyFunSuite:
     val r = checkFixture("effects.ume")
     val d = r.diagnostics.find(_.kind == DiagKind.EffectViolation).getOrElse(fail("none"))
     assert(d.message.contains("log!"))
-    assert(d.fix.contains(Patch.Replace("(defn pure-run)", "defn!")))
+    // §9.3: fix は貼れるソース（defn! への変更と host 引数の追加を含むフォーム全体）
+    assert(d.fix.exists {
+      case Patch.Replace("(defn pure-run)", t) =>
+        t.startsWith("(defn! pure-run (host : (obj (log : (fn (a0 : string) : nil)))) (x : number)")
+      case _ => false
+    })
+    val fixed = d.fix match
+      case Some(Patch.Replace(_, t)) => checkSrc("(effect log : (fn (s : string) : nil))\n" + t)
+      case _                         => fail("no fix")
+    assert(fixed.diagnostics.isEmpty, fixed.diagnostics.toString)
     def drop(v: ujson.Value): ujson.Value = v match
       case a: ujson.Arr => ujson.Arr.from(a.arr.toVector.map(x => ujson.Obj.from(x.obj.toVector.filter(_._1 != "message"))))
       case o            => o

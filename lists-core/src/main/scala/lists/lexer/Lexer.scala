@@ -138,7 +138,13 @@ object Lexer:
       else fracEnd
     if ctx.at(expEnd) == 'd' && !(isSymbolChar(ctx.at(expEnd + 1)) || ctx.at(expEnd + 1) == '!') then
       val text = ctx.slice(start, expEnd)
-      emit(ctx, st, TokenKind.Dec, start, expEnd + 1, Some(TokenValue.Dec(text)), expEnd + 1)
+      // §2 BNF: decimal リテラルは /-?[0-9]+\.[0-9]+d/ のみ。小数部は SCALE=18 桁まで（黙って丸めない）
+      val fracDigits = if fracEnd > intEnd then fracEnd - intEnd - 1 else 0
+      if fracDigits == 0 || expEnd != fracEnd then
+        emitError(ctx, st, start, expEnd + 1, s"不正な decimal リテラルです: '${text}d'（形式は 1.50d のように小数部が必要で、指数は使えません）")
+      else if fracDigits > lists.util.Decimal.Scale then
+        emitError(ctx, st, start, expEnd + 1, s"decimal リテラルの小数部は ${lists.util.Decimal.Scale} 桁までです: '${text}d'")
+      else emit(ctx, st, TokenKind.Dec, start, expEnd + 1, Some(TokenValue.Dec(text)), expEnd + 1)
     else
       val text = ctx.slice(start, expEnd)
       scala.util.Try(text.toDouble).toOption match
@@ -154,16 +160,24 @@ object Lexer:
 
   private def lexString(ctx: Ctx, st: St): St =
     val start = st.pos
+    // 不正なエスケープは位置を記録して閉じ引用符まで読み進め、リテラル全体を 1 つの Error トークンにする
+    // （後続の引用符の対応がずれて診断が連鎖しないように、§9.4）。
+    def withBad(bad: Option[(Int, Int, String)], s0: St): St =
+      bad.fold(s0)((a, b, m) => s0.copy(diags = s0.diags :+ Diagnostic.parseError(ctx.span(a, b), m)))
     @tailrec
-    def loop(i: Int, acc: Vector[Int]): St =
+    def loop(i: Int, acc: Vector[Int], bad: Option[(Int, Int, String)]): St =
       val c = ctx.at(i)
-      if i >= ctx.n || c == '\n' then emitError(ctx, st, start, i, UnclosedString)
+      if i >= ctx.n || c == '\n' then emitError(ctx, withBad(bad, st), start, i, UnclosedString)
       else if c == '"' then
-        emit(ctx, st, TokenKind.Str, start, i + 1, Some(TokenValue.Str(new String(acc.toArray, 0, acc.length))), i + 1)
+        bad match
+          case Some(_) => emit(ctx, withBad(bad, st), TokenKind.Error, start, i + 1, None, i + 1)
+          case None =>
+            emit(ctx, st, TokenKind.Str, start, i + 1, Some(TokenValue.Str(new String(acc.toArray, 0, acc.length))), i + 1)
       else if c == '\\' then
         val j = i + 1
         val e = ctx.at(j)
-        if j >= ctx.n || e == '\n' then emitError(ctx, st, start, j, UnclosedString)
+        def badAt(end: Int, m: String): Option[(Int, Int, String)] = bad.orElse(Some((i, end, m)))
+        if j >= ctx.n || e == '\n' then emitError(ctx, withBad(bad, st), start, j, UnclosedString)
         else if e == 'u' then
           val hexCps = (j + 1 until math.min(j + 5, ctx.n)).map(ctx.at)
           val hexStr = new String(hexCps.toArray, 0, hexCps.length)
@@ -171,20 +185,19 @@ object Lexer:
             val code = Integer.parseInt(hexStr, 16)
             val endPos = j + 5
             if code >= 0xD800 && code <= 0xDFFF then
-              emitError(ctx, st, start, endPos, s"無効なエスケープシーケンスです: \\u$hexStr")
-            else loop(endPos, acc :+ code)
-          else emitError(ctx, st, start, j + 1, "\\u エスケープには4桁の16進数が必要です")
+              loop(endPos, acc, badAt(endPos, s"無効なエスケープシーケンスです: \\u$hexStr"))
+            else loop(endPos, acc :+ code, bad)
+          else loop(j + 1, acc, badAt(j + 1, "\\u エスケープには4桁の16進数が必要です"))
         else
           val k = j + 1
-          if e == '"' then loop(k, acc :+ '"'.toInt)
-          else if e == '\\' then loop(k, acc :+ '\\'.toInt)
-          else if e == 'n' then loop(k, acc :+ '\n'.toInt)
-          else if e == 't' then loop(k, acc :+ '\t'.toInt)
-          else if e == 'r' then loop(k, acc :+ '\r'.toInt)
-          else
-            emitError(ctx, st, start, k, s"無効なエスケープシーケンスです: \\${new String(Character.toChars(e))}")
-      else loop(i + 1, acc :+ c)
-    loop(start + 1, Vector.empty)
+          if e == '"' then loop(k, acc :+ '"'.toInt, bad)
+          else if e == '\\' then loop(k, acc :+ '\\'.toInt, bad)
+          else if e == 'n' then loop(k, acc :+ '\n'.toInt, bad)
+          else if e == 't' then loop(k, acc :+ '\t'.toInt, bad)
+          else if e == 'r' then loop(k, acc :+ '\r'.toInt, bad)
+          else loop(k, acc, badAt(k, s"無効なエスケープシーケンスです: \\${new String(Character.toChars(e))}"))
+      else loop(i + 1, acc :+ c, bad)
+    loop(start + 1, Vector.empty, None)
 
   private def lexSymbol(ctx: Ctx, st: St): St =
     val start = st.pos
