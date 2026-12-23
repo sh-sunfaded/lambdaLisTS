@@ -452,4 +452,271 @@ theorem step_applyPrim (ih : Good M P n) (p : Prim) (args : List Val) (ps : List
 
 end
 
+section
+variable {M : Model} {P : Prog} {n : Nat}
+
+theorem step_evalList (ih : Good M P n) (env : Env) (Γ : TyEnv) (st : St) (es : List Expr) (ts : List Ty)
+    (henv : EnvTy (PSig P) env Γ) (hl : HasTypeList (PSig P) Γ es ts) :
+    SafeR (fun vs => ValsTy (PSig P) vs ts) (evalList M P (n + 1) env st es).1 := by
+  cases hl with
+  | nil => simp [evalList, SafeR]; exact .nil
+  | @cons _ e es t ts he hes =>
+    simp only [evalList]
+    have h1 := ih.eval env Γ st false e t henv he
+    rw [← restoreDepth_fst st] at h1
+    generalize restoreDepth st (eval M P n env st false e) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok v =>
+      dsimp only
+      have h2 := ih.evalList env Γ s1 es ts henv hes
+      generalize evalList M P n env s1 es = B at h2 ⊢
+      obtain ⟨r2, s2⟩ := B
+      cases r2 with
+      | error h => exact SafeR.err h2
+      | ok vs => exact SafeR.ok (.cons h1 h2)
+
+theorem step_evalDo (ih : Good M P n) (env vars : Env) (Γ : TyEnv) (st : St)
+    (binds : List (Option String × Expr)) (e : Ty) (Γ' : TyEnv)
+    (henv : EnvTy (PSig P) (vars ++ env) Γ) (hd : HasTypeDo (PSig P) Γ binds e Γ') :
+    SafeR (fun r => match r with
+      | .inl v => ∀ t, ValTy (PSig P) v (.res t e)
+      | .inr vars' => EnvTy (PSig P) (vars' ++ env) Γ') (evalDo M P (n + 1) env vars st binds).1 := by
+  cases hd with
+  | nil => simp [evalDo, SafeR]; exact henv
+  | @some _ x rhs rest ti _ _ hr hrest =>
+    simp only [evalDo]
+    have h1 := ih.eval (vars ++ env) Γ st false rhs (.res ti e) henv hr
+    rw [← restoreDepth_fst st] at h1
+    generalize restoreDepth st (eval M P n (vars ++ env) st false rhs) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok v =>
+      rcases canon' h1 with ⟨w, rfl, hw⟩ | ⟨w, rfl, hw⟩
+      · dsimp only
+        exact ih.evalDo env ((x, w) :: vars) ((x, ti) :: Γ) s1 rest e Γ' (.cons hw henv) hrest
+      · exact SafeR.ok (fun t => .err hw)
+  | @none _ rhs rest ti _ _ hr hrest =>
+    simp only [evalDo]
+    have h1 := ih.eval (vars ++ env) Γ st false rhs (.res ti e) henv hr
+    rw [← restoreDepth_fst st] at h1
+    generalize restoreDepth st (eval M P n (vars ++ env) st false rhs) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok v =>
+      rcases canon' h1 with ⟨w, rfl, hw⟩ | ⟨w, rfl, hw⟩
+      · dsimp only
+        exact ih.evalDo env vars Γ s1 rest e Γ' henv hrest
+      · exact SafeR.ok (fun t => .err hw)
+
+end
+
+section
+variable {M : Model} {P : Prog} {n : Nat}
+
+theorem step_eval (ih : Good M P n) (hP : ProgTy P) (env : Env) (Γ : TyEnv) (st : St) (entered : Bool)
+    (e : Expr) (T : Ty) (henv : EnvTy (PSig P) env Γ) (he : HasType (PSig P) Γ e T) :
+    SafeR (fun v => ValTy (PSig P) v T) (eval M P (n + 1) env st entered e).1 := by
+  cases e with
+  | lit l =>
+    simp only [eval]; exact SafeR.ok (.sub (lit_valTy l) (inv_lit he rfl))
+  | var x =>
+    simp only [eval]
+    rcases inv_var he rfl with ⟨t, hg, hs⟩ | ⟨hn, t, hg, hs⟩
+    · obtain ⟨v, hv, hvt⟩ := envTy_lookup henv hg
+      have : lookupVar P env x = some v := by simp [lookupVar, hv]
+      rw [this]; exact SafeR.ok (.sub hvt hs)
+    · have hn' := envTy_lookup_none henv hn
+      obtain ⟨v, hv, hvt⟩ := global_valTy hP hg
+      have : lookupVar P env x = some v := by simp [lookupVar, hn', hv]
+      rw [this]; exact SafeR.ok (.sub hvt hs)
+  | prim p =>
+    obtain ⟨t, hp, hs⟩ := inv_prim he rfl
+    simp only [eval]; exact SafeR.ok (.sub (.prim hp) hs)
+  | lam ps ret body pure =>
+    obtain ⟨hb, hs⟩ := inv_lam he rfl
+    simp only [eval]; exact SafeR.ok (.sub (.clo henv hb) hs)
+  | app f args =>
+    obtain ⟨ps, r, hf, ha, hs⟩ := inv_app he rfl
+    simp only [eval]
+    have h1 := ih.eval env Γ st false f (.fn ps r) henv hf
+    rw [← restoreDepth_fst st] at h1
+    generalize restoreDepth st (eval M P n env st false f) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok fv =>
+      dsimp only
+      have h2 := ih.evalList env Γ s1 args ps henv ha
+      generalize evalList M P n env s1 args = B at h2 ⊢
+      obtain ⟨r2, s2⟩ := B
+      cases r2 with
+      | error h => exact SafeR.err h2
+      | ok argv =>
+        dsimp only
+        cases fv <;> try (exact (ih.apply _ argv ps r s2 h1 h2).mono (fun v hv => .sub hv hs))
+        rename_i cenv cps body name
+        rcases canon' h1 with ⟨env', Γc, cps', body', name', r', heq, hce, hsub, hb⟩ |
+          ⟨_, _, _, heq, _⟩ | ⟨_, _, heq, _⟩
+        · cases heq
+          obtain ⟨hlen, hps, hr⟩ := sub_fn_inv hsub
+          have hargs' := valsTy_sub h2 hlen.symm hps
+          have hl : cps.length = argv.length := by
+            have := valsTy_length hargs'; simp at this; omega
+          simp only [hl, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
+          split
+          · exact SafeR.rt
+          · exact (ih.eval _ _ _ _ body r' (envTy_append (envTy_bindParams hargs') hce) hb).mono
+              (fun v hv => .sub (.sub hv hr) hs)
+        · cases heq
+        · cases heq
+  | let_ x rhs body =>
+    obtain ⟨t₁, t, hr, hb, hs⟩ := inv_let he rfl
+    simp only [eval]
+    have h1 := ih.eval env Γ st false rhs t₁ henv hr
+    rw [← restoreDepth_fst st] at h1
+    generalize restoreDepth st (eval M P n env st false rhs) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok v =>
+      dsimp only
+      exact (ih.eval ((x, v) :: env) ((x, t₁) :: Γ) s1 entered body t (.cons h1 henv) hb).mono
+        (fun w hw => .sub hw hs)
+  | ite c th el =>
+    obtain ⟨t, hc, ht, hel, hs⟩ := inv_ite he rfl
+    simp only [eval]
+    have h1 := ih.eval env Γ st false c .bool henv hc
+    rw [← restoreDepth_fst st] at h1
+    generalize restoreDepth st (eval M P n env st false c) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok v =>
+      obtain ⟨b, rfl⟩ := canon' h1
+      cases b
+      · dsimp only
+        exact (ih.eval env Γ s1 entered el t henv hel).mono (fun w hw => .sub hw hs)
+      · dsimp only
+        exact (ih.eval env Γ s1 entered th t henv ht).mono (fun w hw => .sub hw hs)
+  | match_ sc arms =>
+    obtain ⟨S, t, hsc, harms, hex, hs⟩ := inv_match he rfl
+    simp only [eval]
+    have h1 := ih.eval env Γ st false sc S henv hsc
+    rw [← restoreDepth_fst st] at h1
+    generalize restoreDepth st (eval M P n env st false sc) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok sv =>
+      dsimp only
+      obtain ⟨⟨body, bs⟩, hfa⟩ := exhaustive_findArm (M := M) hex h1
+      rw [hfa]
+      dsimp only
+      obtain ⟨p, hmem, hm⟩ := findArm_spec hfa
+      obtain ⟨Δ, hpt, hbody⟩ := arms_mem harms hmem
+      have hbs := patTy_sound hpt h1 .nil hm
+      exact (ih.eval (bs ++ env) (Δ ++ Γ) s1 entered body t (envTy_append hbs henv) hbody).mono
+        (fun w hw => .sub hw hs)
+  | obj fs =>
+    obtain ⟨ts, _, hl, hs⟩ := inv_obj he rfl
+    simp only [eval]
+    have h1 := ih.evalList env Γ st (fs.map Prod.snd) ts henv hl
+    generalize evalList M P n env st (fs.map Prod.snd) = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok vs => exact SafeR.ok (.sub (obj_valTy h1) hs)
+  | field o name =>
+    rcases inv_field he rfl with ⟨tfs, t, ho, hget, hs⟩ | ⟨tfss, t, ho, hget, hs⟩
+    · simp only [eval]
+      have h1 := ih.eval env Γ st false o (.obj tfs) henv ho
+      rw [← restoreDepth_fst st] at h1
+      generalize restoreDepth st (eval M P n env st false o) = A at h1 ⊢
+      obtain ⟨r1, s1⟩ := A
+      cases r1 with
+      | error h => exact SafeR.err h1
+      | ok v =>
+        obtain ⟨fs, rfl, hk, hf⟩ := canon' h1
+        obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp (hk name t hget)
+        dsimp only
+        rw [hw]
+        exact SafeR.ok (.sub (hf name t w hget hw) hs)
+    · simp only [eval]
+      have h1 := ih.eval env Γ st false o _ henv ho
+      rw [← restoreDepth_fst st] at h1
+      generalize restoreDepth st (eval M P n env st false o) = A at h1 ⊢
+      obtain ⟨r1, s1⟩ := A
+      cases r1 with
+      | error h => exact SafeR.err h1
+      | ok v =>
+        obtain ⟨m, hm, hvm⟩ := canon' h1
+        simp at hm
+        obtain ⟨tfs, htfs, rfl⟩ := hm
+        obtain ⟨fs, rfl, hk, hf⟩ := canon' hvm
+        obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp (hk name t (hget tfs htfs))
+        dsimp only
+        rw [hw]
+        exact SafeR.ok (.sub (hf name t w (hget tfs htfs) hw) hs)
+  | effectCall host eff args => exact (inv_effectCall he rfl).elim
+  | do_ binds body =>
+    obtain ⟨Γ', t, e', hd, hb, hs⟩ := inv_do he rfl
+    simp only [eval]
+    have h1 := ih.evalDo env [] Γ st binds e' Γ' (by simpa using henv) hd
+    generalize evalDo M P n env [] st binds = A at h1 ⊢
+    obtain ⟨r1, s1⟩ := A
+    cases r1 with
+    | error h => exact SafeR.err h1
+    | ok r =>
+      cases r with
+      | inl early => exact SafeR.ok (.sub (h1 t) hs)
+      | inr vars =>
+        dsimp only
+        exact (ih.eval (vars ++ env) Γ' s1 entered body (.res t e') h1 hb).mono (fun w hw => .sub hw hs)
+
+theorem good_succ (hP : ProgTy P) (ih : Good M P n) : Good M P (n + 1) where
+  eval := step_eval ih hP
+  evalList := step_evalList ih
+  evalDo := step_evalDo ih
+  apply := step_apply ih
+  applyPrim := step_applyPrim ih
+  mapVals := step_mapVals ih
+  filterVals := step_filterVals ih
+  foldVals := step_foldVals ih
+  searchVals := step_searchVals ih
+  traverseVals := step_traverseVals ih
+
+theorem good (hP : ProgTy P) : ∀ n, Good M P n
+  | 0 => good_zero M P
+  | n + 1 => good_succ hP (good hP n)
+
+end
+
+/-! ## 主定理 -/
+
+/-- **型安全性**（純粋な部分）: 型の付いたプログラムの、型の付いた式を、どの `Model`・燃料・状態で評価しても、
+    結果は型の誤り（wrong）ではなく、値ならその型を持つ。 -/
+theorem type_safety (M : Model) {P : Prog} (hP : ProgTy P) {Γ : TyEnv} {env : Env} {e : Expr} {T : Ty}
+    (henv : EnvTy (PSig P) env Γ) (he : HasType (PSig P) Γ e T) (n : Nat) (st : St) (entered : Bool) :
+    SafeR (fun v => ValTy (PSig P) v T) (eval M P n env st entered e).1 :=
+  (good hP n).eval env Γ st entered e T henv he
+
+/-- **進行**: 型の付いた閉じた式の評価は wrong にならない（値・許された実行時エラー・燃料切れのどれか）。 -/
+theorem progress (M : Model) {P : Prog} (hP : ProgTy P) {e : Expr} {T : Ty}
+    (he : HasType (PSig P) [] e T) (n : Nat) :
+    ∀ msg, (run M P n e).1 ≠ .error (.wrong msg) :=
+  (type_safety M hP .nil he n {} false).not_wrong
+
+/-- **保存**: 型の付いた閉じた式が値に評価されれば、その値は同じ型を持つ。 -/
+theorem preservation (M : Model) {P : Prog} (hP : ProgTy P) {e : Expr} {T : Ty}
+    (he : HasType (PSig P) [] e T) (n : Nat) {v : Val} (hv : (run M P n e).1 = .ok v) :
+    ValTy (PSig P) v T := by
+  have h := type_safety M hP .nil he n {} false
+  unfold run at hv
+  rw [hv] at h
+  exact h
+
 end UmeLisp
