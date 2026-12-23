@@ -163,7 +163,7 @@ object JsEmit:
         val armGs = upto.zipWithIndex.map { case (arm, i) =>
           val cond = armCond(arm.pattern, s)
           val head =
-            if cond == "true" then w(ind + "else {\n")
+            if cond == "true" then w(ind + (if i == 0 then "{\n" else "else {\n"))
             else w(ind + (if i == 0 then "if" else "else if") + s" ($cond) {\n")
           seq(
             head,

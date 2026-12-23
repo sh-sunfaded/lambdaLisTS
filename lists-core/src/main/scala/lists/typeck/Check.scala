@@ -137,7 +137,10 @@ object Checker:
                     else
                       val fields = used.map(e => s"($e : ${Types.printTypeSource(res.effects(e), res.typeAliases)})").mkString(" ")
                       s" (host : (obj $fields))"
-                  val tmpl = "(defn!" + m.group(1) + m.group(2) + hostParam + text.substring(m.end)
+                  val rest0 = text.substring(m.end)
+                  // 引数なし `()` に host を足すときは空の引数リストを置き換える
+                  val rest = if hostParam.nonEmpty && df.params.isEmpty then rest0.replaceFirst("^\\s*\\(\\s*\\)", "") else rest0
+                  val tmpl = "(defn!" + m.group(1) + m.group(2) + hostParam + rest
                   d.copy(fix = Some(Patch.Replace(path, tmpl)))
       case _ => d
 
