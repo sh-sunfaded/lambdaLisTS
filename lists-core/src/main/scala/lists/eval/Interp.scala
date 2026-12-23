@@ -6,10 +6,10 @@ import scala.annotation.tailrec
 import scala.collection.immutable.TreeMap
 
 /** 評価状態: 再帰深さ・defn 呼び出し回数・host 呼び出し記録。 */
-final case class EvSt(depth: Int, calls: TreeMap[String, Int], hostLog: Vector[HostCall])
+final case class EvSt(depth: Int, calls: TreeMap[String, Int], hostLog: Vector[HostCall], nest: Int)
 
 object EvSt:
-  val empty: EvSt = EvSt(0, Keys.emptyMap, Vector.empty)
+  val empty: EvSt = EvSt(0, Keys.emptyMap, Vector.empty, 0)
 
 object Interp:
   type Globals = TreeMap[String, Value]
@@ -155,7 +155,7 @@ object Interp:
       case "array" => pure(Right(Value.Arr(args)))
       case "nth" =>
         pure(for arr <- arrV(args(0)); i <- num(args(1)) yield
-          if i >= 0.0 && i < arr.length.toDouble then arr(i.toInt) else Value.Nil)
+          if i >= 0.0 && i < arr.length.toDouble && i == math.floor(i) then arr(i.toInt) else Value.Nil)
       case "count" => pure(arrV(args(0)).map(a => Value.Num(a.length.toDouble)))
       case "slice" =>
         pure(for arr <- arrV(args(0)); i <- num(args(1)); j <- num(args(2)) yield
@@ -252,19 +252,26 @@ object Interp:
     case c: Value.Closure =>
       if c.params.length != args.length then
         (Left(rt(s"引数の数が一致しません: '${c.name.getOrElse("anonymous")}' は ${c.params.length} 引数")), st)
+      else if c.name.isDefined && st.depth + 1 > MaxCallDepth then (Left(depthExceeded), st)
       else
-        val st1 = c.name.fold(st)(n => st.copy(calls = st.calls.updated(n, st.calls.getOrElse(n, 0) + 1)))
+        val st0 = if c.name.isDefined then st.copy(depth = st.depth + 1) else st
+        val st1 = c.name.fold(st0)(n => st0.copy(calls = st0.calls.updated(n, st0.calls.getOrElse(n, 0) + 1)))
         val env: Env = c.env ++ c.params.map(_.name).zip(args)
-        evalCore(c.body, env, g, st1)
+        val (r, st2) = evalCore(c.body, env, g, st1)
+        (r, st2.copy(depth = st.depth))
     case _ => (Left(rt("関数ではない値を呼び出しました")), st)
 
+  private def depthExceeded: EvalError = EvalError.Internal(s"再帰深さの上限 $MaxCallDepth を超えました（§8.5）")
+
+  /** 式のネスト上限（言語仕様外の安全網。名前なし関数の再帰で JVM スタックを使い切らないため）。 */
+  private val MaxNest: Int = 1000000
+
+  /** §8.5: 深さ = 非末尾位置で活性中の名前付き関数（defn）の数。末尾呼び出しは同じ活性化を引き継ぐ（JS バックエンドと同じ数え方）。 */
   def evalCore(e: Core, env: Env, g: Globals, st: EvSt): Out =
-    val st1 = st.copy(depth = st.depth + 1)
-    if st1.depth > MaxCallDepth then
-      (Left(EvalError.Internal(s"再帰深さの上限 $MaxCallDepth を超えました（§8.5）")), st)
+    if st.nest + 1 > MaxNest then (Left(depthExceeded), st)
     else
-      val (r, st2) = loop(e, env, g, st1)
-      (r, st2.copy(depth = st2.depth - 1))
+      val (r, st2) = loop(e, env, g, st.copy(nest = st.nest + 1), false)
+      (r, st2.copy(depth = st.depth, nest = st.nest))
 
   private def evalAll(es: Vector[Core], env: Env, g: Globals, st: EvSt): (Either[EvalError, Vector[Value]], EvSt) =
     @tailrec
@@ -296,7 +303,7 @@ object Interp:
 
   /** 末尾位置の式はループで評価する（§8.5: proper tail call はフレームを消費しない）。 */
   @tailrec
-  private def loop(cur: Core, env: Env, g: Globals, st: EvSt): Out = cur match
+  private def loop(cur: Core, env: Env, g: Globals, st: EvSt, entered: Boolean): Out = cur match
     case Core.Lit(v, _) => (Right(v), st)
     case Core.Var(name, _) =>
       env.get(name).orElse(g.get(name)) match
@@ -315,25 +322,29 @@ object Interp:
                   if c.params.length != argv.length then
                     (Left(rt(s"引数の数が一致しません: '${c.name.getOrElse("anonymous")}' は ${c.params.length} 引数")), s2)
                   else
-                    val s3 = c.name.fold(s2)(n => s2.copy(calls = s2.calls.updated(n, s2.calls.getOrElse(n, 0) + 1)))
-                    loop(c.body, c.env ++ c.params.map(_.name).zip(argv), g, s3)
+                    val counts = c.name.isDefined && !entered
+                    if counts && s2.depth + 1 > MaxCallDepth then (Left(depthExceeded), s2)
+                    else
+                      val s2d = if counts then s2.copy(depth = s2.depth + 1) else s2
+                      val s3 = c.name.fold(s2d)(n => s2d.copy(calls = s2d.calls.updated(n, s2d.calls.getOrElse(n, 0) + 1)))
+                      loop(c.body, c.env ++ c.params.map(_.name).zip(argv), g, s3, entered || c.name.isDefined)
                 case other => apply(other, argv, g, s2)
     case Core.Let(name, rhs, body, _) =>
       evalCore(rhs, env, g, st) match
         case (Left(e), s1)  => (Left(e), s1)
-        case (Right(v), s1) => loop(body, env.updated(name, v), g, s1)
+        case (Right(v), s1) => loop(body, env.updated(name, v), g, s1, entered)
     case Core.If(c, t, el, _) =>
       evalCore(c, env, g, st) match
         case (Left(e), s1)               => (Left(e), s1)
-        case (Right(Value.Bool(true)), s1)  => loop(t, env, g, s1)
-        case (Right(Value.Bool(false)), s1) => loop(el, env, g, s1)
+        case (Right(Value.Bool(true)), s1)  => loop(t, env, g, s1, entered)
+        case (Right(Value.Bool(false)), s1) => loop(el, env, g, s1, entered)
         case (Right(_), s1)              => (Left(rt("if の条件式は bool でなければなりません")), s1)
     case Core.Match(s, arms, _) =>
       evalCore(s, env, g, st) match
         case (Left(e), s1) => (Left(e), s1)
         case (Right(sv), s1) =>
           arms.iterator.flatMap(a => matchValue(a.pattern, sv, Map.empty).map(b => (a.body, b))).nextOption() match
-            case Some((body, binds)) => loop(body, env ++ binds, g, s1)
+            case Some((body, binds)) => loop(body, env ++ binds, g, s1, entered)
             case None                => (Left(rt("match がどのアームにも合致しませんでした")), s1)
     case Core.Obj(fields, _) =>
       evalAll(fields.map(_._2), env, g, st) match
@@ -361,7 +372,7 @@ object Interp:
               go(i + 1, if b.name == "_" then vars else vars.updated(b.name, bound), s2)
       go(0, Keys.emptyMap, st) match
         case Left(out)         => out
-        case Right((vars, s1)) => loop(body, env ++ vars, g, s1)
+        case Right((vars, s1)) => loop(body, env ++ vars, g, s1, entered)
     case Core.EffectCall(host, effect, args, _) =>
       env.get(host).orElse(g.get(host)) match
         case None =>

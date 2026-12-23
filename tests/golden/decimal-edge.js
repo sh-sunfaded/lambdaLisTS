@@ -53,7 +53,7 @@ const $stdlib_to_dec = (a) => $to_dec(a);
 const $stdlib_to_num = (a) => Number(a) / 1e18;
 const $DEC_S = 10n ** 18n;
 const $DEC_MAX = 170141183460469231731687303715884105727n;
-function $dec_check(r) { if (r > $DEC_MAX || r < -$DEC_MAX) throw new Error("decimal-overflow"); return r; }
+function $dec_check(r) { if (r > $DEC_MAX || r < -$DEC_MAX - 1n) throw new Error("decimal-overflow"); return r; }
 const $dec_add = (a, b) => $dec_check(a + b);
 const $dec_sub = (a, b) => $dec_check(a - b);
 const $dec_mul = (a, b) => { const p = a * b; const neg = p < 0n; const ap = neg ? -p : p; let q = ap / $DEC_S; const r = ap % $DEC_S; if (2n * r >= $DEC_S) q += 1n; return $dec_check(neg ? -q : q); };
@@ -62,8 +62,13 @@ function $print_dec(v) { const neg = v < 0n; const a = neg ? -v : v; const i = a
 const $to_dec = (a) => { if (typeof a !== "number" || Number.isNaN(a) || !Number.isFinite(a)) throw new Error("decimal-overflow"); const m = /^([+-]?)(\d+)(?:\.(\d+))?e([+-]?\d+)$/.exec(a.toExponential()); if (!m) throw new Error("decimal-overflow"); const sign = m[1] === "-" ? -1n : 1n; const digits = m[2] + (m[3] || ""); const exp = parseInt(m[4], 10) - (m[3] || "").length + 18; const mant = BigInt(digits); let r; if (exp >= 0) { r = mant * 10n ** BigInt(exp); } else { const den = 10n ** BigInt(-exp); let q = mant / den; const rem = mant % den; if (2n * rem >= den) q += 1n; r = q; } return $dec_check(sign * r); };
 function $json(v) { if (typeof v === "bigint") return JSON.stringify({ tag: "Dec", value: $print_dec(v) }); if (Array.isArray(v)) return "[" + v.map($json).join(",") + "]"; if (v !== null && typeof v === "object") { const ks = Object.keys(v).sort(); return "{" + ks.map((k) => JSON.stringify(k) + ":" + $json(v[k])).join(",") + "}"; } return JSON.stringify(v); }
 
+const $D = (globalThis[Symbol.for("lists.depth")] ??= { n: 0 });
+function $enter() { if (++$D.n > 10000) { $D.n--; throw new Error("internal-error: 再帰深さの上限 10000 を超えました（§8.5）"); } }
 function add_price(a, b) {
-  return { amount: $stdlib_add((a).amount, (b).amount), currency: (a).currency };
+  $enter();
+  try {
+    return { amount: $stdlib_add((a).amount, (b).amount), currency: (a).currency };
+  } finally { $D.n--; }
 }
 {
   const actual = 1500000000000000000n;
