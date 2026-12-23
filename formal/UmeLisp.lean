@@ -19,6 +19,8 @@ import UmeLisp.Safety.Soundness
 import UmeLisp.Exhaustive.Matrix
 import UmeLisp.Exhaustive.Sound
 import UmeLisp.Props.Decimal
+import UmeLisp.Effects.Pure
+import UmeLisp.Effects.Host
 import UmeLisp.Tests.Eval
 import UmeLisp.Tests.Exhaustive
 import UmeLisp.Audit

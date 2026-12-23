@@ -1,0 +1,3 @@
+(effect log : (fn (s : string) : nil))
+(type Host (obj (log : (fn (s : string) : nil))))
+(defn! w (h : number) (host : Host) : nil (log! "x"))

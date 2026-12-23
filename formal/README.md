@@ -47,3 +47,11 @@
 |---|---|
 | `Props/Decimal.lean` | 丸めの性質（閉じた式・最近接・ちょうど半分は絶対値が大きい方・割り切れれば正確・単調）、結果が i128 に入ること、誤りの条件、可換・1.0d・符号の奇関数性、中間結果が i128 を超える例 |
 | `scripts/DecDiff.lean` `scripts/stage4/` | Scala（`util.Decimal`・インタプリタ・JS）との差分テストの入力と手順 |
+
+## ステージ5: エフェクト（§7、§8.4、§12.6）
+
+| Lean | 内容 |
+|---|---|
+| `Effects/Pure.lean` `pure_no_effect` | EffectCall のない式とプログラムを、host の関数値を含まない環境で評価すると host 呼び出しの記録は増えない |
+| `Effects/Host.lean` | host 呼び出しの意味（`apply_hostFn`、`effectCall_eval`）、do の早期リターン（`do_err_short`、`do_ok_bind`）、前提を外すと純粋な式が host を呼べる例（`effect_leak`） |
+| `scripts/stage5/` | 実装に対する確認用の .ume と JS ドライバ |

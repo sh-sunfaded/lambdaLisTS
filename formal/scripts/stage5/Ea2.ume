@@ -1,0 +1,4 @@
+(effect log : (fn (s : string) : nil))
+(type Host (obj (log : (fn (s : string) : nil))))
+(export p)
+(defn p (h : Host) : nil (let [f h.log] (f "from-pure")))

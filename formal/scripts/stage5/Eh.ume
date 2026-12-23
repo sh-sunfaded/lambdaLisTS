@@ -1,0 +1,4 @@
+(effect log : (fn (s : string) : nil))
+(type Host (obj (log : (fn (s : string) : nil))))
+(export run)
+(defn! run (host : Host) : (Result number string) (do [x (err "stop")] [_ (log! "after")] (ok 1)))

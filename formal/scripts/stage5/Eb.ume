@@ -1,0 +1,5 @@
+(effect log : (fn (s : string) : nil))
+(type Host (obj (log : (fn (s : string) : nil))))
+(export q)
+(defn! w (host : Host) (x : number) : number (do [_ (log! "w")] x))
+(defn q (xs : (Array number)) : (Array number) (map xs w))

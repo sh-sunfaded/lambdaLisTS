@@ -1,0 +1,6 @@
+(effect log : (fn (s : string) : nil))
+(type Host (obj (log : (fn (s : string) : nil))))
+(export mk run)
+(defn call0 (f : (fn () : nil)) : nil (f))
+(defn! mk (host : Host) : (fn () : nil) (fn () : nil (log! "leak")))
+(defn! run (host : Host) : nil (call0 (mk host)))

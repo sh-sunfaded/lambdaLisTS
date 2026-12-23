@@ -1,0 +1,6 @@
+(effect log : (fn (s : string) : nil))
+(type Host (obj (log : (fn (s : string) : nil))))
+(export q)
+(defn! w (host : Host) : nil (log! "w"))
+(defn ap (f : (fn ((h : Host)) : nil)) (h : Host) : nil (f h))
+(defn! q (host : Host) : nil (ap w host))
