@@ -1,1 +1,4 @@
-Too many requests to this site right now. Wait before retrying, or open a different source.
+;; 型名前空間の import（§6.6: 型も import 対象）→ 診断ゼロ
+(import "./mod-pub.ume" (T))
+
+(defn f (x : T) : T x)

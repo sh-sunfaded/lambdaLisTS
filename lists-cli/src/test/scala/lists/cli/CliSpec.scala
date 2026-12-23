@@ -42,8 +42,7 @@ class CliSpec extends AnyFunSuite:
     List("money.js", "money.js.map", "runtime.js").foreach(f => assert(Files.exists(java.nio.file.Paths.get(d, f)), f))
   }
 
-  test("S3-
-S6: 診断の kind と exit 1") {
+  test("S3-S6: 診断の kind と exit 1") {
     val d = tmp()
     List("broken.ume" -> "parse-error", "stock.ume" -> "non-exhaustive", "effects.ume" -> "effect-violation", "mod-missing.ume" -> "import-not-found").foreach {
       case (f, k) =>
@@ -80,14 +79,13 @@ S6: 診断の kind と exit 1") {
   private def examples(out: String): Vector[String] = out.linesIterator.filter(_.startsWith("example ")).toVector
 
   test("T8: インタープリタ(mock)と Node 上の生成 JS の example 値が一致") {
-    List("decimal-edge", "deep-add", "do-io", "effect-run", "fact", "stdlib-edge", "tail-self", "tail-mutual", "option-raw").foreach { n =>
+    List("decimal-edge", "deep-add", "do-io", "effect-run", "fact", "stdlib-edge", "tail-self", "tail-mutual", "option-raw", "result-combinators", "jsname-edge").foreach { n =>
       val js = cli("", "run", "--backend", "js", F + n + ".ume")
       val mk = cli("", "run", "--backend", "mock", F + n + ".ume")
       assert(js.code == 0 && mk.code == 0, n)
       val jsEx = examples(js.out)
       val mkEx = examples(mk.out)
-      assert(jsEx.t
-akeRight(mkEx.length) == mkEx, n)
+      assert(jsEx.takeRight(mkEx.length) == mkEx, n)
     }
   }
 

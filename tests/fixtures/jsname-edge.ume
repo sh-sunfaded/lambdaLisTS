@@ -1,0 +1,15 @@
+;; jsname-edge.ume — §12.3 シンボル名の JS 変換が単射であることの回帰テスト。
+;; foo? と foo-q が同じ JS 名になる、a?b がそのまま出力されて JS の構文エラーになる、を防ぐ。
+
+(defn foo? () : bool true)
+(defn foo-q () : bool false)
+(defn a?b () : number 1)
+(defn class () : number 2)
+(defn is-even? (n : number) : bool (if (= n 0) true (is-odd? (- n 1))))
+(defn is-odd? (n : number) : bool (if (= n 0) false (is-even? (- n 1))))
+
+(example (foo?) => true)
+(example (foo-q) => false)
+(example (+ (a?b) (class)) => 3)
+(example (is-even? 100000) => true)
+(example (let [ok? (foo?)] ok?) => true)

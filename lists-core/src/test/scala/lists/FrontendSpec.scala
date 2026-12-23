@@ -51,8 +51,7 @@ class FrontendSpec extends AnyFunSuite:
     val (program, diags) = Parser.parseProgram(Lexer.tokenize(src, "t.ume"))
     assert(diags.isEmpty, diags.toString)
     assert(program.forms.headOption.exists(_.trivia.leading.map(_.text) == Vector(";; c")))
-    val g = Desugar.desugar(program).defs.collectFi
-rst { case x: CoreDef.Defn if x.name == "g" => x }
+    val g = Desugar.desugar(program).defs.collectFirst { case x: CoreDef.Defn if x.name == "g" => x }
     // 1 行目 5 バイト、2 行目は 'あい' が各 3 バイトで 21+6+2+1 = 30 バイト
     assert(g.exists(_.span.start == 35))
     assert(g.exists(d => d.span.line == 3 && d.span.col == 1))

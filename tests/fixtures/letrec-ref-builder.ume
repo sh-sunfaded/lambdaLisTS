@@ -52,7 +52,6 @@
 
 (defn! demo (host : Host) : (Result number nil)
   (do [r (ref! 0)]
-
     (do [_ (ref-set! r 41)]
       (do [_ (ref-set! r (+ (ref-get! r) 1))]
         (ok (ref-get! r))))))

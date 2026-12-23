@@ -1,0 +1,15 @@
+;; result-combinators.ume — §11.5 bind / map-result / traverse の JS インライン展開（§12.5）の回帰テスト。
+;; map-result に lambda リテラルを渡すと JS 生成コードの括弧がずれていた（ok(f)(v) になっていた）。
+
+(defn chk (x : number) : (Result number string)
+  (if (< x 0) (err (str x)) (ok (* x 2))))
+
+(example (map-result (ok 1) (fn (x : number) : number (+ x 1))) => (ok 2))
+(example (map-result (err "e") (fn (x : number) : number (+ x 1))) => (err "e"))
+(example (bind (ok 1) (fn (x : number) : (Result number string) (ok (+ x 10)))) => (ok 11))
+(example (bind (ok 1) (fn (x : number) : (Result number string) (err "b"))) => (err "b"))
+(example (bind (err "a") chk) => (err "a"))
+(example (traverse (array 1 2 3) chk) => (ok (array 2 4 6)))
+(example (traverse (array 1 -2 -3) chk) => (err "-2"))
+(example (traverse (array) chk) => (ok (array)))
+(example (map-result (traverse (array 1 2) chk) (fn (xs : (Array number)) : number (count xs))) => (ok 2))

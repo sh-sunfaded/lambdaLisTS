@@ -47,8 +47,7 @@ class PipelineSpec extends AnyFunSuite with ScalaCheckPropertyChecks:
   }
 
   test("effect-mock / do-io / option-raw は ok") {
-    List("effect-mock.ume", "do-io.ume", "option-raw.ume").foreach(
-n => assert(!mockOut(n).contains("FAIL"), n))
+    List("effect-mock.ume", "do-io.ume", "option-raw.ume").foreach(n => assert(!mockOut(n).contains("FAIL"), n))
   }
 
   // ---- §10.3 fmt ----
@@ -98,8 +97,7 @@ n => assert(!mockOut(n).contains("FAIL"), n))
 
   // ---- §12 JS バックエンド: golden 一致 ----
   private def compileFixture(name: String): CompileResult =
-    JsBackend.compile(Vector(SourceFile(W
-s + name, name)), mem, 0xC0FFEEL)
+    JsBackend.compile(Vector(SourceFile(Ws + name, name)), mem, 0xC0FFEEL)
 
   test("JS: .js.map は golden とバイト一致（money/cart/decimal-edge/effect-run）") {
     List("money", "cart", "decimal-edge", "effect-run").foreach { n =>
@@ -143,8 +141,7 @@ s + name, name)), mem, 0xC0FFEEL)
     assert(rs(0) == ujson.Obj("id" -> 1, "ok" -> true, "defined" -> "add", "type" -> "(fn (number number) : number)"))
     assert(rs(1)("ok").bool == false && rs(1)("errors")(0)("kind").str == "type-mismatch")
     assert(rs(2)("type").str == "(fn (number number) : number)")
- 
- }
+  }
 
   test("REPL: prop は同一シードで再現し、反例を報告できる") {
     val defs = """{"id":1,"op":"eval","src":"(defn inc (x : number) : number (+ x 1))\n(prop \"inc-gt\" (forall [(x : number)] (= (+ x 0) x)))\n(prop \"always-false\" (forall [(x : number)] (< (inc x) x)))"}"""

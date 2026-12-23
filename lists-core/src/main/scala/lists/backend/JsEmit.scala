@@ -205,8 +205,8 @@ object JsEmit:
               case "map-result" =>
                 val ok = env.runtimeRef("ok")
                 Some(seq(
-                  w(s"""(($$b) => $$b.tag === "Ok" ? $ok("""), expr(env, args(1), ind, cx),
-                  w(")($b.value) : $b)("), expr(env, args(0), ind, cx), w(")")))
+                  w(s"""(($$b) => $$b.tag === "Ok" ? $ok(("""), expr(env, args(1), ind, cx),
+                  w(")($b.value)) : $b)("), expr(env, args(0), ind, cx), w(")")))
               case "traverse" =>
                 val ok = env.runtimeRef("ok")
                 Some(seq(

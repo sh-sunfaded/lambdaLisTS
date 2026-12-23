@@ -74,8 +74,7 @@
                   "currency",
                   {
                     "Lit": {
- 
-                     "span": {
+                      "span": {
                         "col": 47,
                         "end": 502,
                         "file": "money.ume",
@@ -153,8 +152,7 @@
                         "file": "money.ume",
                         "line": 16,
                         "start": 541
-         
-             },
+                      },
                       "value": {
                         "Str": "JPY"
                       }

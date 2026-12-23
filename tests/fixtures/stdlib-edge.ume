@@ -49,7 +49,6 @@
 ;; 構造的等価（§8.3）
 (example (= (array 1 2) (array 1 2)) => true)
 (example (= (obj (a 1)) (obj (a 1))) => true)
-
 (example (= (array 1) (array 1 2)) => false)
 
 ;; --- 境界ケース追加（M16 採用(4) 詳細: min/max ±0・±Infinity、サロゲートペア、小数添字、str 数値表記・印字）---
