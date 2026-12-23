@@ -72,8 +72,7 @@
             "span": {
               "col": 7,
               "end": 501,
-              "fil
-e": "cart.ume",
+              "file": "cart.ume",
               "line": 18,
               "start": 482
             }
@@ -141,8 +140,7 @@ e": "cart.ume",
                         "Obj": {
                           "fields": [
                             [
-                              "tag
-",
+                              "tag",
                               {
                                 "Lit": {
                                   "span": {
@@ -189,8 +187,7 @@ e": "cart.ume",
                           "span": {
                             "col": 15,
                             "end": 794,
-                            "file
-": "cart.ume",
+                            "file": "cart.ume",
                             "line": 24,
                             "start": 759
                           }
@@ -256,7 +253,6 @@ e": "cart.ume",
                               "Field": {
                                 "name": "qty",
                                 "obj": {
-
                                   "Var": {
                                     "name": "i",
                                     "span": {
@@ -305,8 +301,7 @@ e": "cart.ume",
                             }
                           },
                           "span": {
-            
-                "col": 50,
+                            "col": 50,
                             "end": 596,
                             "file": "cart.ume",
                             "line": 20,
@@ -378,8 +373,7 @@ e": "cart.ume",
                 "Obj": {
                   "fields": [
                     [
-     
-                 "tag",
+                      "tag",
                       {
                         "Lit": {
                           "span": {

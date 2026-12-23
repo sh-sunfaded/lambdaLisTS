@@ -74,8 +74,7 @@
                         "name": "acc",
                         "span": {
                           "col": 13,
-                          
-"end": 995,
+                          "end": 995,
                           "file": "cart.ume",
                           "line": 31,
                           "start": 992
@@ -119,8 +118,7 @@
                                                         "span": {
                                                           "col": 48,
                                                           "end": 1097,
-              
-                                            "file": "cart.ume",
+                                                          "file": "cart.ume",
                                                           "line": 32,
                                                           "start": 1083
                                                         }
@@ -153,8 +151,7 @@
                                                     "span": {
                                                       "col": 63,
                                                       "end": 1103,
-  
-                                                    "file": "cart.ume",
+                                                      "file": "cart.ume",
                                                       "line": 32,
                                                       "start": 1098
                                                     }
@@ -189,8 +186,7 @@
                                             "line": 32,
                                             "start": 1080
                                           }
-                  
-                      }
+                                        }
                                       }
                                     ],
                                     [
@@ -226,8 +222,7 @@
                                             "col": 47,
                                             "end": 1168,
                                             "file": "cart.ume",
-                                      
-      "line": 33,
+                                            "line": 33,
                                             "start": 1152
                                           }
                                         }
@@ -277,8 +272,7 @@
                         "ret": {
                           "ResultT": [
                             {
-                              "Ali
-as": "Money"
+                              "Alias": "Money"
                             },
                             "Str"
                           ]
@@ -350,8 +344,7 @@ as": "Money"
                 "start": 907
               }
             }
-       
-   }
+          }
         ],
         "f": {
           "Var": {

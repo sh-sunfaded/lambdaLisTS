@@ -28,12 +28,11 @@
 (example (str->codepoints "a😀b") => (array 97 128512 98))
 (example (str->codepoints "") => (array))
 (example (= (codepoints->str (array 97 128512 98)) (ok "a😀b")) => true)
-(example (= (codepoints->str (array 65535)) (ok "�")) => true)
+(example (= (codepoints->str (array 65535)) (ok "￿")) => true)
 (example (= (codepoints->str (array 55296)) (err (obj (tag "invalid-code")))) => true)
 (example (= (codepoints->str (array 57343)) (err (obj (tag "invalid-code")))) => true)
 (example (= (codepoints->str (array 1114112)) (err (obj (tag "invalid-code")))) => true)
-(example (= (codepoints->st
-r (array 65.5)) (err (obj (tag "invalid-code")))) => true)
+(example (= (codepoints->str (array 65.5)) (err (obj (tag "invalid-code")))) => true)
 (example (= (codepoints->str (array -1)) (err (obj (tag "invalid-code")))) => true)
 
 ;; --- 印字（#u8[...] 形式。interp/JS 同一バイト列） ---

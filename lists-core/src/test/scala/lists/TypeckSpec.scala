@@ -45,8 +45,7 @@ class TypeckSpec extends AnyFunSuite:
 
   test("name-convention golden") {
     val r = checkSrcAs("(export badName)\n(defn badName (x : number) : number x)\n", "bad-name.ume")
-    val nc = r.diagnostics.filter(_.kind == D
-iagKind.NameConvention)
+    val nc = r.diagnostics.filter(_.kind == DiagKind.NameConvention)
     assert(nc.length == 2)
     assert(nc.forall(d => d.fix.exists { case Patch.Replace(_, t) => t == "bad-name"; case _ => false }))
     assert(TS.diagJson(r.diagnostics) == TS.golden("name-convention.diagnostics.json"))
@@ -83,8 +82,7 @@ iagKind.NameConvention)
     assert(drop(normalized(r.diagnostics)) == drop(TS.golden("t6.effects.diagnostics.json")))
   }
 
-  test("T4: モジ
-ュール import / 循環検出 / not-exported / import-not-found") {
+  test("T4: モジュール import / 循環検出 / not-exported / import-not-found") {
     assert(checkFixture("money.ume").diagnostics.isEmpty)
     assert(checkFixture("cart.ume").diagnostics.isEmpty)
     List("cycle-a.ume", "cycle-b.ume").foreach { n =>
@@ -118,8 +116,7 @@ iagKind.NameConvention)
   test("Maranget 網羅性: union 残り・リテラル・配列・or パターン") {
     val ok = checkSrc("(type T (union (obj (tag \"A\")) (obj (tag \"B\"))))\n(defn f (t : T) : number (match t [(obj (tag \"A\")) 1] [(obj (tag \"B\")) 2]))")
     assert(ok.diagnostics.isEmpty, ok.diagnostics.toString)
-    val bad = checkSrc(
-"(type T (union (obj (tag \"A\")) (obj (tag \"B\"))))\n(defn f (t : T) : number (match t [(obj (tag \"A\")) 1]))")
+    val bad = checkSrc("(type T (union (obj (tag \"A\")) (obj (tag \"B\"))))\n(defn f (t : T) : number (match t [(obj (tag \"A\")) 1]))")
     assert(kinds(bad).contains(DiagKind.NonExhaustive))
     val redundant = checkSrc("(defn f (x : number) : number (match x [_ 1] [0 2]))")
     assert(kinds(redundant).contains(DiagKind.RedundantArm))
@@ -148,8 +145,7 @@ iagKind.NameConvention)
   test("§9: 重複定義・型構文エラー・prop/example の型検査") {
     assert(kinds(checkSrc("(defn f () : number 1)\n(defn f () : number 2)")).contains(DiagKind.DuplicateDefinition))
     assert(checkSrc("(example (+ 1 2) => 3)").diagnostics.isEmpty)
-    assert(kinds(checkSrc("(example
- (+ 1 2) => \"x\")")).contains(DiagKind.TypeMismatch))
+    assert(kinds(checkSrc("(example (+ 1 2) => \"x\")")).contains(DiagKind.TypeMismatch))
     assert(kinds(checkSrc("(prop \"p\" (forall [(x : number)] (+ x 1)))")).contains(DiagKind.TypeMismatch))
   }
 

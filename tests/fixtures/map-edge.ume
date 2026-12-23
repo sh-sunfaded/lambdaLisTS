@@ -40,8 +40,7 @@
 (example (set-has? (set-add (set-empty) "a") "a") => true)
 (example (set-has? (set-add (set-empty) "a") "b") => false)
 
-;; --- 構造的等価（§
-8.3 + design §1.1: キー集合と値で決まり、順序は無視） ---
+;; --- 構造的等価（§8.3 + design §1.1: キー集合と値で決まり、順序は無視） ---
 (example (= (map-set (map-set (map-empty) "a" 1) "b" 2)
             (map-set (map-set (map-empty) "b" 2) "a" 1)) => true)
 (example (= (map-set (map-empty) "a" 1) (map-set (map-empty) "a" 2)) => false)
@@ -78,8 +77,7 @@
 (defn build (i : number) (m : (map number number)) : (map number number)
   (if (< i 2000) (build (+ i 1) (map-set m i (* i 2))) m))
 
-(defn sum-loop (ks : (Array number)) (i : number) (m : (ma
-p number number)) (acc : number)
+(defn sum-loop (ks : (Array number)) (i : number) (m : (map number number)) (acc : number)
                 : (Result number (obj (tag "not-found")))
   (if (< i (count ks))
     (do [v (map-get m (nth ks i))]

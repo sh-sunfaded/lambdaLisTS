@@ -6,7 +6,7 @@
 (example (char-code \a) => 97)
 (example (char-code \A) => 65)
 (example (char-code \😀) => 128512)
-(example (char-code \�) => 65535)
+(example (char-code \￿) => 65535)
 (example (char-code \n) => 10)
 (example (char-code \u0041) => 65)
 (example (char=? \a \a) => true)
@@ -15,7 +15,7 @@
 (example (char<=? \a \b) => true)
 (example (char<=? \b \a) => false)
 (example (char<=? \a \a) => true)
-(example (char<=? \😀 \�) => false)
+(example (char<=? \😀 \￿) => false)
 (example (char-alphabetic? \a) => true)
 (example (char-alphabetic? \あ) => true)
 (example (char-alphabetic? \1) => false)
@@ -44,7 +44,6 @@
 (example (= (char-at "a😀b" 2) (ok \b)) => true)
 (example (= (char-at "abc" 1.9) (ok \b)) => true)
 (example (= (char-at "ab" 2) (err (obj (tag "out-of-range")))) => true)
-
 (example (= (char-at "ab" -1) (err (obj (tag "out-of-range")))) => true)
 (example (= (char-at "ab" (/ 0 0)) (err (obj (tag "out-of-range")))) => true)
 (example (= (char-at "" 0) (err (obj (tag "out-of-range")))) => true)
@@ -91,5 +90,4 @@
 
 ;; --- 印字（§11.6: string と同じく生文字。リテラル構文のみ \<文字>） ---
 (example (str \a) => "a")
-(example (str \😀) => "
-😀")
+(example (str \😀) => "😀")

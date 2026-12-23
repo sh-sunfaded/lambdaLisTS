@@ -71,8 +71,7 @@
               "end": 251,
               "file": "money.ume",
               "line": 10,
-              "start": 2
-26
+              "start": 226
             }
           }
         },
@@ -135,8 +134,7 @@
                       }
                     },
                     {
-                
-      "Field": {
+                      "Field": {
                         "name": "currency",
                         "obj": {
                           "Var": {
@@ -203,8 +201,7 @@
             }
           }
         },
-       
- "span": {
+        "span": {
           "col": 3,
           "end": 394,
           "file": "money.ume",
@@ -257,8 +254,7 @@
                                       "end": 293,
                                       "file": "money.ume",
                                       "line": 11,
-                             
-         "start": 285
+                                      "start": 285
                                     }
                                   }
                                 },
@@ -311,8 +307,7 @@
                               }
                             }
                           },
-        
-                  "span": {
+                          "span": {
                             "col": 55,
                             "end": 316,
                             "file": "money.ume",

@@ -42,8 +42,7 @@ object Frontends:
           val lex = lists.lexer.Lexer.tokenize(src, sf.path)
           val (program, parseDiags) = lists.parser.Parser.parseProgram(lex)
           val ds1 = ds ++ lex.diagnostics ++ parseDiags
-       
-   val dsr = lists.desugar.Desugar.desugar(program)
+          val dsr = lists.desugar.Desugar.desugar(program)
           val (checked, cache2) = Checker.checkFile(sf.path, cache, loader)
           val fe = Frontend(sf.path, dsr.defs, checked.typeAliases.keySet.toSet, checked.typeAliases)
           (ds1 ++ dsr.diagnostics ++ checked.diagnostics, fs :+ fe, cache2)
@@ -82,8 +81,7 @@ object JsBackend extends Backend:
 
   def compile(sources: Vector[SourceFile], loader: ModuleLoader, seed: Long): CompileResult =
     val (diags0, fes, impure) = Frontends.run(sources, loader)
-    val results = sources.zip(fes).map { case
- (sf, fe) =>
+    val results = sources.zip(fes).map { case (sf, fe) =>
       val out = outName(sf.name)
       JsEmit.emit(EmitInput(fe.defs, out, sf.name, fe.typeNames, impure, seed, fe.aliases)) match
         case Left(errs) => (out, Left(errs))
@@ -120,7 +118,6 @@ object MockBackend extends Backend:
       Interp.runExamples(own, g, EvSt.empty)._1.left.map(_.message).map { rs =>
         val out = rs.map { r =>
           val tag = if r.pass then "ok" else "FAIL"
-
           s"example ${r.index}: $tag ${ujson.write(Values.toJson(r.actual))}\n"
         }.mkString
         RunOutput(out, "", 0)

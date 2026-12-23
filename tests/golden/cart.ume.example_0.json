@@ -84,8 +84,7 @@
           }
         ],
         "f": {
-          "Var"
-: {
+          "Var": {
             "name": "err",
             "span": {
               "col": 6,
