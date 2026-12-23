@@ -1,7 +1,10 @@
 package lists
 
 import lists.backend.*
-import lists.eval.Host
+import lists.desugar.Desugar
+import lists.eval.{EvSt, Host, Interp}
+import lists.lexer.Lexer
+import lists.parser.Parser
 import lists.fmt.Fmt
 import lists.module.ModuleLoader
 import lists.repl.Repl
@@ -152,3 +155,22 @@ class PipelineSpec extends AnyFunSuite with ScalaCheckPropertyChecks:
     assert(a(2)("ok").bool)
     assert(a(1)("seed").str == "0x0000000000000007")
   }
+
+  test("§10.3 fmt: 空行とコメントの位置を保ち、冪等（M7）") {
+    val src = ";; header\n\n(defn f (x : number) : number\n  ;; inside\n  (+ x\n     ;; arg\n     1))\n\n\n(defn h () : number (a-b ;; trailing\n  ))\n"
+    val once = Fmt.formatSource(src, "t.ume")
+    assert(once.diagnostics.isEmpty, once.diagnostics.toString)
+    assert(once.output == ";; header\n\n(defn f (x : number) : number\n  ;; inside\n  (+\n    x\n    ;; arg\n    1))\n\n(defn h () : number\n  (a-b))\n;; trailing\n")
+    assert(Fmt.formatSource(once.output, "t.ume").output == once.output)
+  }
+
+  test("§8.5 MAX_CALL_DEPTH: 10000 段までは成功、超えると internal-error（M4）") {
+    val defs = "(defn sum (n : number) : number (if (< n 1) 0 (+ n (sum (- n 1)))))\n"
+    def run(src: String): Either[String, String] =
+      val (program, _) = Parser.parseProgram(Lexer.tokenize(src, "d.ume"))
+      val ds = Desugar.desugar(program)
+      Interp.runExamples(ds.defs, Interp.loadDefs(ds.defs, Interp.stdlibGlobals), EvSt.empty)._1.left.map(_.message).map(_.map(_.pass).mkString(","))
+    assert(run(defs + "(example (sum 9999) => 49995000)") == Right("true"))
+    assert(run(defs + "(example (sum 10000) => 0)").left.exists(_.contains("10000")))
+  }
+

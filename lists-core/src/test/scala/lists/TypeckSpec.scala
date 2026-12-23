@@ -170,3 +170,49 @@ class TypeckSpec extends AnyFunSuite:
     assert(j(0)("span")("start").num.toInt == 20)
     assert(j(0)("severity").str == "error")
   }
+
+  private def missingOf(r: ModuleResult): Vector[String] =
+    r.diagnostics.filter(_.kind == DiagKind.NonExhaustive).flatMap(_.data.toVector.flatMap(_("missing").arr.map(_.str)))
+
+  test("§6.5 Maranget: リテラル・配列長・obj の組合せで誤検出しない（M1）") {
+    val t18 = checkSrc("(defn f (n : number) : number (match n [0 1] [1 2]))")
+    assert(kinds(t18) == Vector(DiagKind.NonExhaustive) && missingOf(t18) == Vector("_"), t18.diagnostics.toString)
+    val t21 = checkSrc("(defn f (xs : (Array number)) : number (match xs [(Array) 0] [(Array a) a] [_ -1]))")
+    assert(t21.diagnostics.isEmpty, t21.diagnostics.toString)
+    val o = "(defn f (o : (obj (a : bool) (b : bool))) : number (match o "
+    val t28 = checkSrc(o + "[(obj (a true) (b true)) 1] [(obj (a true) (b false)) 2] [(obj (a false) (b _)) 3]))")
+    assert(t28.diagnostics.isEmpty, t28.diagnostics.toString)
+    val t29 = checkSrc(o + "[(obj (a true) (b true)) 1] [(obj (a false) (b _)) 3]))")
+    assert(missingOf(t29) == Vector("(obj (a true) (b false))"))
+    val tagged = checkSrc("(type S (union (obj (tag \"A\")) (obj (tag \"B\") (n : number)) (obj (tag \"C\"))))\n" +
+      "(defn f (s : S) : number (match s [(obj (tag \"B\") (n x)) x]))")
+    assert(missingOf(tagged) == Vector("(obj (tag \"A\"))", "(obj (tag \"C\"))"))
+    val opt = checkSrc("(defn f (x : (Option number)) : number (match x [nil 0] [n n] [3 4]))")
+    assert(kinds(opt) == Vector(DiagKind.RedundantArm))
+  }
+
+  test("§9 連鎖しない診断: 未定義の関数・do 束縛の型エラーの後に余分なエラーを出さない（M3）") {
+    val r1 = checkSrc("(defn f () : number (nope 1 2))")
+    assert(kinds(r1) == Vector(DiagKind.UnboundSymbol), r1.diagnostics.toString)
+    val r2 = checkSrc("(defn f () : (Result number string) (do [x 1] (ok x)))")
+    assert(kinds(r2) == Vector(DiagKind.TypeMismatch), r2.diagnostics.toString)
+    val r3 = checkSrc("(example \"\\q\" => \"q\")")
+    assert(kinds(r3) == Vector(DiagKind.ParseError), r3.diagnostics.toString)
+  }
+
+  test("§12.6 host 引数・§6.3 配列リテラルの期待型・§3.8 export の存在（M8/M9/M10）") {
+    val eff = "(effect log : (fn (s : string) : nil))\n"
+    assert(kinds(checkSrc(eff + "(defn! f (s : string) : nil (log! s))")).contains(DiagKind.EffectViolation))
+    assert(checkSrc(eff + "(defn! f (host : (obj (log : (fn (s : string) : nil)))) (s : string) : nil (log! s))").diagnostics.isEmpty)
+    val arr = checkSrc("(defn sum-a (xs : (Array (obj (a : number)))) : number 0)\n" +
+      "(defn g () : number (sum-a (array (obj (a 1) (b \"x\")) (obj (a 2) (c true)))))")
+    assert(arr.diagnostics.isEmpty, arr.diagnostics.toString)
+    assert(kinds(checkSrc("(defn f () : number 1)\n(export f nope)")) == Vector(DiagKind.UnboundSymbol))
+  }
+
+  test("§2.3 decimal リテラルは 1.50d 形式のみ、小数部は 18 桁まで（m3）") {
+    assert(checkSrc("(example 1.50d => 1.5d)").diagnostics.isEmpty)
+    List("1d", "1.5e3d", "0.0000000000000000005d").foreach { lit =>
+      assert(kinds(checkSrc(s"(example $lit => $lit)")).contains(DiagKind.ParseError), lit)
+    }
+  }
