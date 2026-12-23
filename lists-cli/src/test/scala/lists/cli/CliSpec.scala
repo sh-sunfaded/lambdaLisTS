@@ -79,7 +79,7 @@ class CliSpec extends AnyFunSuite:
   private def examples(out: String): Vector[String] = out.linesIterator.filter(_.startsWith("example ")).toVector
 
   test("T8: インタープリタ(mock)と Node 上の生成 JS の example 値が一致") {
-    List("decimal-edge", "deep-add", "do-io", "effect-run", "fact", "stdlib-edge", "tail-self", "tail-mutual", "option-raw").foreach { n =>
+    List("decimal-edge", "deep-add", "do-io", "effect-run", "fact", "stdlib-edge", "tail-self", "tail-mutual", "option-raw", "result-combinators").foreach { n =>
       val js = cli("", "run", "--backend", "js", F + n + ".ume")
       val mk = cli("", "run", "--backend", "mock", F + n + ".ume")
       assert(js.code == 0 && mk.code == 0, n)
