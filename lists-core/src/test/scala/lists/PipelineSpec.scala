@@ -145,9 +145,10 @@ class PipelineSpec extends AnyFunSuite with ScalaCheckPropertyChecks:
 
   test("REPL: prop は同一シードで再現し、反例を報告できる") {
     val defs = """{"id":1,"op":"eval","src":"(defn inc (x : number) : number (+ x 1))\n(prop \"inc-gt\" (forall [(x : number)] (= (+ x 0) x)))\n(prop \"always-false\" (forall [(x : number)] (< (inc x) x)))"}"""
-    val a = repl(Vector(defs, """{"id":2,"op":"prop","name":"always-false","seed":7}""", """{"id":3,"op":"prop","name":"inc-gt","seed":7}"""), Host.Mode.None)
-    val b = repl(Vector(defs, """{"id":2,"op":"prop","name":"always-false","seed":7}""", """{"id":3,"op":"prop","name":"inc-gt","seed":7}"""), Host.Mode.None)
+    val a = repl(Vector(defs, """{"id":2,"op":"prop","name":"always-false","seed":"0x7"}""", """{"id":3,"op":"prop","name":"inc-gt","seed":"0x7"}"""), Host.Mode.None)
+    val b = repl(Vector(defs, """{"id":2,"op":"prop","name":"always-false","seed":"0x7"}""", """{"id":3,"op":"prop","name":"inc-gt","seed":"0x7"}"""), Host.Mode.None)
     assert(a == b)
     assert(a(1)("ok").bool == false && a(1)("counterexample").obj.nonEmpty)
     assert(a(2)("ok").bool)
+    assert(a(1)("seed").str == "0x0000000000000007")
   }
