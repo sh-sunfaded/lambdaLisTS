@@ -40,3 +40,10 @@
 | `Exhaustive/Matrix.lean` `covered` `checkExhaustive` | §6.5 | `Exhaustive.witness/checkExhaustive` | Maranget の U(P, (_ … _)) を型の列つき行列で。燃料つき |
 | `Exhaustive/Sound.lean` `checkExhaustive_sound` | §6.5 | ― | 検査が網羅と答えれば意味的な `Exhaustive` が成り立つ |
 | `Tests/Exhaustive.lean` | §6.5 | `lists check` の non-exhaustive | `#guard` 21 件。Scala との差分テストの期待値 |
+
+## ステージ4: decimal（§11.2）
+
+| Lean | 内容 |
+|---|---|
+| `Props/Decimal.lean` | 丸めの性質（閉じた式・最近接・ちょうど半分は絶対値が大きい方・割り切れれば正確・単調）、結果が i128 に入ること、誤りの条件、可換・1.0d・符号の奇関数性、中間結果が i128 を超える例 |
+| `scripts/DecDiff.lean` `scripts/stage4/` | Scala（`util.Decimal`・インタプリタ・JS）との差分テストの入力と手順 |

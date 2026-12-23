@@ -1,6 +1,7 @@
 import UmeLisp.Typing.Examples
 import UmeLisp.Safety.Soundness
 import UmeLisp.Exhaustive.Sound
+import UmeLisp.Props.Decimal
 /-! 主な定理が依存する公理の確認（propext / Classical.choice / Quot.sound 以外が出ないこと）。 -/
 #print axioms UmeLisp.not_sub_option_num_num
 #print axioms UmeLisp.not_sub_str_lit
@@ -18,3 +19,20 @@ import UmeLisp.Exhaustive.Sound
 #print axioms UmeLisp.covered_sound
 #print axioms UmeLisp.covered_exhaustive
 #print axioms UmeLisp.checkExhaustive_sound
+#print axioms UmeLisp.Decimal.roundHalfAway_eq
+#print axioms UmeLisp.Decimal.roundHalfAway_nearest
+#print axioms UmeLisp.Decimal.roundHalfAway_tie
+#print axioms UmeLisp.Decimal.roundHalfAway_exact
+#print axioms UmeLisp.Decimal.roundHalfAway_mono
+#print axioms UmeLisp.Decimal.add_spec
+#print axioms UmeLisp.Decimal.sub_spec
+#print axioms UmeLisp.Decimal.mul_inRange
+#print axioms UmeLisp.Decimal.div_inRange
+#print axioms UmeLisp.Decimal.div_divZero_iff
+#print axioms UmeLisp.Decimal.mul_comm'
+#print axioms UmeLisp.Decimal.mul_one'
+#print axioms UmeLisp.Decimal.div_one'
+#print axioms UmeLisp.Decimal.mul_neg_left
+#print axioms UmeLisp.Decimal.mul_neg_right
+#print axioms UmeLisp.Decimal.div_neg_left
+#print axioms UmeLisp.Decimal.intermediate_exceeds_i128
