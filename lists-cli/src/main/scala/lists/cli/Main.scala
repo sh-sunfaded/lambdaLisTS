@@ -26,15 +26,16 @@ object Main:
       case "run" +: rest     => runCmd(rest)
       case "fmt" +: files    => fmtCmd(files)
       case "repl" +: rest    => replCmd(rest)
+      case "test" +: rest    => testCmd(rest)
       case _ =>
-        Out.err("usage: lists <compile|fmt|repl|check> ...")
+        Out.err("usage: lists <compile|fmt|repl|check|run|test> ...")
         2
 
   /** `run [--backend js|mock] files…`: コンパイルして実行し、標準出力をそのまま出す（差分テスト用）。 */
   private def runCmd(args: Vector[String]): Int =
     val (backendName, files) = args match
       case "--backend" +: b +: fs => (b, fs)
-      case fs                     => ("js", fs)
+      case fs                     => (defaultBackend, fs)
     Backends.lookup(backendName) match
       case None =>
         Out.err(s"unknown backend '$backendName'")
@@ -45,7 +46,7 @@ object Main:
         val tmp = java.nio.file.Files.createTempDirectory("lists-run").toString
         val result = backend.compile(sources, FileLoader, Rng.DefaultSeed)
         result.files.foreach(f => FileLoader.write(tmp + "/" + f.name, f.content))
-        if result.diagnostics.nonEmpty then
+        if hasError(result.diagnostics) then
           Out.line(compactDiags(result.diagnostics))
           1
         else
@@ -58,18 +59,53 @@ object Main:
               if o.stderr.nonEmpty then Out.err(o.stderr)
               o.code
 
-  /** `fmt files…`: 各ファイルを整形して上書き。診断があるファイルは変更しない。 */
-  private def fmtCmd(files: Vector[String]): Int =
-    val diags = files.flatMap { f =>
+  /** `fmt files… [--check]`: 各ファイルを整形して上書き。診断があるファイルは変更しない。
+    * `--check` はファイルを書き換えず、未整形のファイルを `{"diagnostics":[...],"unformatted":[...]}` で報告する。 */
+  private def fmtCmd(args: Vector[String]): Int =
+    val check = args.contains("--check")
+    val files = args.filterNot(_ == "--check")
+    val results = files.map { f =>
       FileLoader.read(f) match
-        case None => Vector(Diagnostic.error(DiagKind.ImportNotFound, Span(f, 0, 0, 1, 1), s"ファイルを読めません: '$f'"))
+        case None => (f, Vector(Diagnostic.error(DiagKind.ImportNotFound, Span(f, 0, 0, 1, 1), s"ファイルを読めません: '$f'")), false)
         case Some(src) =>
           val r = lists.fmt.Fmt.formatSource(src, f)
-          if r.diagnostics.isEmpty then FileLoader.write(f, r.output).left.foreach(e => Out.err(s"write error: $e"))
-          r.diagnostics
+          val changed = r.diagnostics.isEmpty && r.output != src
+          if !check && changed then FileLoader.write(f, r.output).left.foreach(e => Out.err(s"write error: $e"))
+          (f, r.diagnostics, changed)
     }
-    Out.line(compactDiags(diags))
-    if diags.isEmpty then 0 else 1
+    val diags = results.flatMap(_._2)
+    if check then
+      val unformatted = results.collect { case (f, _, true) => f }
+      Out.line(lists.eval.JsonOut.obj("diagnostics" -> compactDiags(diags),
+        "unformatted" -> lists.eval.JsonOut.arr(unformatted.map(lists.eval.JsonOut.str))))
+      if diags.isEmpty && unformatted.isEmpty then 0 else 1
+    else
+      Out.line(compactDiags(diags))
+      if diags.isEmpty then 0 else 1
+
+  /** `test file [--seed 0x…]`: example と全 prop をインタプリタで評価し、応答を 1 行 1 JSON で出す。失敗があれば 1。 */
+  private def testCmd(args: Vector[String]): Int =
+    @scala.annotation.tailrec
+    def parse(rest: List[String], files: Vector[String], seed: Option[Long]): Either[String, (Vector[String], Option[Long])] = rest match
+      case "--seed" :: v :: tl => Rng.parseSeed(v) match
+          case Some(n) => parse(tl, files, Some(n))
+          case None    => Left(s"error: invalid value '$v' for '--seed <SEED>' (expected 0x-prefixed hex)")
+      case f :: tl => parse(tl, files :+ f, seed)
+      case Nil     => Right((files, seed))
+    parse(args.toList, Vector.empty, None) match
+      case Left(e) =>
+        Out.err(e)
+        2
+      case Right((files, _)) if files.isEmpty =>
+        Out.err("usage: lists test <file.ume> [--seed <hex>]")
+        2
+      case Right((files, seed)) =>
+        val oks = files.map { f =>
+          val (lines, ok) = lists.repl.Repl.runTests(f, seed.getOrElse(Rng.DefaultSeed), FileLoader)
+          lines.foreach(Out.line)
+          ok
+        }
+        if oks.forall(identity) then 0 else 1
 
   /** `repl [--host none|mock] [--seed N]`: stdin の JSON Lines を処理し、応答を 1 行 1 JSON で返す。 */
   private def replCmd(args: Vector[String]): Int =
@@ -77,9 +113,9 @@ object Main:
     def parse(rest: List[String], host: String, seed: Option[Long]): Either[String, (String, Option[Long])] = rest match
       case "--host" :: v :: tl => parse(tl, v, seed)
       case "--seed" :: v :: tl =>
-        scala.util.Try(java.lang.Long.parseUnsignedLong(v)).toOption match
+        Rng.parseSeed(v) match
           case Some(n) => parse(tl, host, Some(n))
-          case None    => Left(s"invalid --seed '$v'")
+          case None    => Left(s"invalid --seed '$v' (expected 0x-prefixed hex)")
       case Nil                 => Right((host, seed))
       case other :: _          => Left(s"unexpected argument '$other'")
     parse(args.toList, "none", None) match
@@ -105,6 +141,11 @@ object Main:
             loop(lists.repl.Repl.create(mode, seed.getOrElse(Rng.DefaultSeed), FileLoader))
             0
 
+  private def hasError(ds: Vector[Diagnostic]): Boolean = ds.exists(_.severity == lists.diag.Severity.Error)
+
+  /** `--backend` 未指定時のバックエンド（§10.5: 環境変数 `LISTS_BACKEND`、なければ `js`）。 */
+  private def defaultBackend: String = sys.env.get("LISTS_BACKEND").filter(_.nonEmpty).getOrElse("js")
+
   private def compactDiags(ds: Vector[Diagnostic]): String = lists.eval.JsonOut.diagnosticsDeclared(DiagJson.diagnostics(ds))
 
   private def parentOf(path: String): String =
@@ -121,15 +162,15 @@ object Main:
       case "--out" :: v :: tl     => parse(tl, o.copy(out = Some(v)))
       case "--backend" :: v :: tl => parse(tl, o.copy(backend = v))
       case "--seed" :: v :: tl    =>
-        v.toLongOption.orElse(scala.util.Try(java.lang.Long.parseUnsignedLong(v)).toOption) match
+        Rng.parseSeed(v) match
           case Some(n) => parse(tl, o.copy(seed = Some(n)))
           case None    => parse(tl, o.copy(badSeed = Some(v)))
       case f :: tl                => parse(tl, o.copy(files = o.files :+ f))
       case Nil                    => o
-    val opts = parse(args.toList, Opts(Vector.empty, None, "js", None, None))
+    val opts = parse(args.toList, Opts(Vector.empty, None, defaultBackend, None, None))
     Backends.lookup(opts.backend) match
       case _ if opts.badSeed.isDefined =>
-        Out.err(s"error: invalid value '${opts.badSeed.getOrElse("")}' for '--seed <SEED>'")
+        Out.err(s"error: invalid value '${opts.badSeed.getOrElse("")}' for '--seed <SEED>' (expected 0x-prefixed hex)")
         2
       case None =>
         val d = Diagnostic.error(DiagKind.ImportNotFound, Span(opts.backend, 0, 0, 1, 1),
@@ -143,4 +184,4 @@ object Main:
         val written = result.files.map(f => FileLoader.write(outDir + "/" + f.name, f.content))
         written.collectFirst { case Left(e) => e }.foreach(e => Out.err(s"write error: $e"))
         Out.line(compactDiags(result.diagnostics))
-        if result.diagnostics.isEmpty then 0 else 1
+        if hasError(result.diagnostics) then 1 else 0

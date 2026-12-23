@@ -163,7 +163,7 @@ object JsEmit:
         val armGs = upto.zipWithIndex.map { case (arm, i) =>
           val cond = armCond(arm.pattern, s)
           val head =
-            if cond == "true" then w(ind + "else {\n")
+            if cond == "true" then w(ind + (if i == 0 then "{\n" else "else {\n"))
             else w(ind + (if i == 0 then "if" else "else if") + s" ($cond) {\n")
           seq(
             head,
@@ -267,20 +267,27 @@ object JsEmit:
         if !pure then (params.headOption.map(p => jsName(p.name)).getOrElse("host")) :: hostStack0 else hostStack0
       val base = Cx(!pure, hostStack, None)
       kind match
+        // §8.5: 関数の活性化ごとに呼び出し深さを数え、MAX_CALL_DEPTH 超過で internal-error（インタプリタと同じ数え方）
         case TailKind.Normal =>
           seq(
             mark(span, Some(name)),
             line(s"$exported${asyncKw}function $js($paramsJs) {"),
-            stmt(env, body, "  ", base),
+            line("  $enter();"),
+            line("  try {"),
+            stmt(env, body, "    ", base),
+            line("  } finally { $D.n--; }"),
             line("}"))
         case TailKind.SelfLoop =>
           seq(
             mark(span, Some(name)),
             line(s"$exported${asyncKw}function $js($paramsJs) {"),
+            line("  $enter();"),
+            line("  try {"),
             mark(span, None),
-            line("  while (true) {"),
-            stmt(env, body, "    ", base.copy(tail = Some(TailCtx.SelfLoop(js, pnames)))),
-            line("  }"),
+            line("    while (true) {"),
+            stmt(env, body, "      ", base.copy(tail = Some(TailCtx.SelfLoop(js, pnames)))),
+            line("    }"),
+            line("  } finally { $D.n--; }"),
             line("}"))
         case TailKind.Trampoline =>
           val inner = js + "$inner"
@@ -288,7 +295,10 @@ object JsEmit:
           seq(
             mark(span, Some(name)),
             line(s"${asyncKw}function $inner($paramsJs) {"),
-            stmt(env, body, "  ", base.copy(tail = Some(TailCtx.Trampoline(members)))),
+            line("  $enter();"),
+            line("  try {"),
+            stmt(env, body, "    ", base.copy(tail = Some(TailCtx.Trampoline(members)))),
+            line("  } finally { $D.n--; }"),
             line("}"),
             mark(span, Some(name)),
             line(s"$exported${asyncKw}function $js($paramsJs) { return $$run($inner($paramsJs)); }"))
@@ -359,7 +369,7 @@ object JsEmit:
       case "contains?" => "(s, t) => s.includes(t)"
       case "split" => """(s, t) => t === "" ? [...s] : s.split(t)"""
       case "array" => "(...a) => a"
-      case "nth" => "(arr, i) => { const k = Math.trunc(i); return (i >= 0 && k < arr.length) ? arr[k] : null; }"
+      case "nth" => "(arr, i) => (Number.isInteger(i) && i >= 0 && i < arr.length) ? arr[i] : null"
       case "count" => "(arr) => arr.length"
       case "slice" => "(arr, i, j) => { const [a, b] = $slice_bounds(arr.length, i, j); return arr.slice(a, b); }"
       case "push" => "(arr, x) => [...arr, x]"
@@ -469,9 +479,17 @@ object JsEmit:
       val env = new Env(input)
       val forms = input.defs.sortBy(_.span.start)
       val init = GSt(0, TreeSet.empty[String], 0, Vector.empty)
+      val hasDefn = input.defs.exists { case _: CoreDef.Defn => true; case _ => false }
+      val depthPrelude: G[Unit] =
+        if hasDefn then
+          seq(
+            line(s"""const $$D = (globalThis[Symbol.for("lists.depth")] ??= { n: 0 });"""),
+            line(s"""function $$enter() { if (++$$D.n > ${lists.eval.Interp.MaxCallDepth}) { $$D.n--; throw new Error("internal-error: 再帰深さの上限 ${lists.eval.Interp.MaxCallDepth} を超えました（§8.5）"); } }"""))
+        else unit
       val prelude: G[Unit] =
         if env.usesTrampoline then
           seq(
+            depthPrelude,
             line("""const $TAIL = Symbol("lists.tail");"""),
             line("const $thunk = (f, args) => ({ [$TAIL]: true, f, args });"),
             if env.usesAsync then
@@ -479,7 +497,7 @@ object JsEmit:
             else
               line("""function $run(v) { while (v !== null && typeof v === "object" && v[$TAIL] === true) { v = v.f(...v.args); } return v; }"""),
             line(""))
-        else unit
+        else depthPrelude
       val formsG = seqAll(forms.map(formJs(env, input, _)))
       val ((_, st, bodyPieces), prePieces) =
         val (_, _, pre) = prelude.run(init)

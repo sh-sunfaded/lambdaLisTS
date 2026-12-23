@@ -58,6 +58,21 @@ object Diagnostic:
   def parseError(span: Span, message: String): Diagnostic =
     error(DiagKind.ParseError, span, message)
 
+/** 診断列の正規化（§9）: 完全一致の重複を除き、字句エラーの範囲を覆う「不正なトークン」報告（同じ原因の二重報告）を落とし、
+  * ファイル・開始位置・終了位置の順に安定ソートする（同位置では元の順を保つ）。 */
+object Diagnostics:
+  private val InvalidToken = "不正なトークンです"
+
+  def normalize(ds: Vector[Diagnostic]): Vector[Diagnostic] =
+    val dedup = ds.foldLeft((Vector.empty[Diagnostic], Set.empty[String])) { case ((out, seen), d) =>
+      val key = ujson.write(DiagJson.diagnostic(d))
+      if seen.contains(key) then (out, seen) else (out :+ d, seen + key)
+    }._1
+    val lexed = dedup.filter(d => d.kind == DiagKind.ParseError && d.message != InvalidToken).map(_.span)
+    def covered(s: Span): Boolean = lexed.exists(l => l.file == s.file && l.start >= s.start && l.end <= s.end)
+    val pruned = dedup.filterNot(d => d.kind == DiagKind.ParseError && d.message == InvalidToken && covered(d.span))
+    pruned.zipWithIndex.sortBy { case (d, i) => (d.span.file, d.span.start, d.span.end, i) }.map(_._1)
+
 /** 診断を蓄積しながら値を返す Writer。ミュータブル状態なしで出力順（決定性）を保つ。 */
 final case class Wr[+A](value: A, diags: Vector[Diagnostic]):
   def map[B](f: A => B): Wr[B] = Wr(f(value), diags)

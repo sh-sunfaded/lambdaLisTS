@@ -25,3 +25,15 @@ final case class Rng(state: Long):
 
 object Rng:
   val DefaultSeed: Long = 0x5eed1a7c2b219d4fL
+
+  /** シードの唯一の表記（§10.5）: `0x` に続く 1〜16 桁の 16 進数（大小文字不問）。 */
+  def parseSeed(s: String): Option[Long] =
+    val hex = "0123456789abcdefABCDEF"
+    if !s.startsWith("0x") then None
+    else
+      val digits = s.substring(2)
+      if digits.isEmpty || digits.length > 16 || !digits.forall(c => hex.indexOf(c.toInt) >= 0) then None
+      else Some(java.lang.Long.parseUnsignedLong(digits, 16))
+
+  /** シードの出力表記: `0x` + 大文字 16 桁（DEFAULT_SEED と同じ形）。 */
+  def formatSeed(seed: Long): String = "0x" + String.format("%016X", java.lang.Long.valueOf(seed))

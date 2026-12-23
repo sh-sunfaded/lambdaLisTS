@@ -10,11 +10,14 @@ class CliSpec extends AnyFunSuite:
 
   private final case class R(code: Int, out: String)
 
-  private def cli(stdin: String, args: String*): R =
+  private def cli(stdin: String, args: String*): R = cliEnv(Map.empty, stdin, args*)
+
+  private def cliEnv(env: Map[String, String], stdin: String, args: String*): R =
     val cmd = new java.util.ArrayList[String]()
     cmd.add(javaBin); cmd.add("-Xss512m"); cmd.add("-cp"); cmd.add(classPath); cmd.add("lists.cli.Main")
     args.foreach(a => cmd.add(a))
     val pb = new ProcessBuilder(cmd)
+    env.foreach { case (k, v) => val _ = pb.environment().put(k, v) }
     val p = pb.start()
     val os = p.getOutputStream
     os.write(stdin.getBytes(StandardCharsets.UTF_8)); os.close()
@@ -55,6 +58,31 @@ class CliSpec extends AnyFunSuite:
     assert(cli("", "compile", F + "money.ume", "--backend", "bogus").code == 2)
     assert(cli("", "compile", F + "money.ume", "--seed", "abc").code == 2)
     assert(cli("", "repl", "--host", "bogus").code == 2)
+  }
+
+  test("§10.5 CLI: 警告のみは exit 0、--seed は 0x の hex、LISTS_BACKEND、fmt --check、lists test") {
+    val d = tmp()
+    val warnOnly = java.nio.file.Paths.get(d, "w.ume")
+    Files.writeString(warnOnly, "(defn f (n : number) : number (match n [_ 1] [0 2]))\n")
+    val w = cli("", "compile", warnOnly.toString, "--out", d)
+    assert(w.code == 0 && w.out.contains("redundant-arm"), w.out)
+    assert(cli("", "compile", F + "money.ume", "--out", d, "--seed", "0x5EED1A7C2B219D4F").code == 0)
+    assert(cli("", "compile", F + "money.ume", "--out", d, "--seed", "42").code == 2)
+    assert(cli("", "repl", "--seed", "0x2a").code == 0)
+    val mock = cliEnv(Map("LISTS_BACKEND" -> "mock"), "", "compile", F + "money.ume", "--out", tmp())
+    assert(mock.code == 0)
+    val bogus = cliEnv(Map("LISTS_BACKEND" -> "bogus"), "", "compile", F + "money.ume", "--out", d)
+    assert(bogus.code == 2)
+    val messy = java.nio.file.Paths.get(d, "messy.ume")
+    Files.writeString(messy, "(defn   f () : number    1)\n")
+    val chk = cli("", "fmt", "--check", messy.toString)
+    assert(chk.code == 1 && chk.out.contains("messy.ume"), chk.out)
+    assert(Files.readString(messy) == "(defn   f () : number    1)\n")
+    val t = cli("", "test", F + "money.ume")
+    assert(t.code == 0 && t.out.contains("\"seed\":\"0x5EED1A7C2B219D4F\""), t.out)
+    val bad = java.nio.file.Paths.get(d, "bad.ume")
+    Files.writeString(bad, "(defn f () : number 1)\n(example (f) => 2)\n")
+    assert(cli("", "test", bad.toString).code == 1)
   }
 
   test("fmt: 冪等で、パースエラーは exit 1") {

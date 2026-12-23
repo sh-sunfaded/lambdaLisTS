@@ -554,7 +554,7 @@ export async function runProps(props, seed, maxTrials) {
         ["id", new Raw(String(i))],
         ["ok", false],
         ["prop", spec.name],
-        ["seed", new Raw(String(seed))],
+        ["seed", "0x" + (BigInt(seed) & MASK64).toString(16).toUpperCase().padStart(16, "0")],
         ["shrunk", shr],
         ["trials", new Raw(String(trials))],
       ];
@@ -571,7 +571,7 @@ export async function runProps(props, seed, maxTrials) {
             ["id", new Raw(String(i))],
             ["ok", true],
             ["prop", spec.name],
-            ["seed", new Raw(String(seed))],
+            ["seed", "0x" + (BigInt(seed) & MASK64).toString(16).toUpperCase().padStart(16, "0")],
             ["trials", new Raw(String(trials))],
           ])
       );

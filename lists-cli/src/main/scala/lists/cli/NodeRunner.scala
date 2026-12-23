@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets
 final class NodeRunner(dir: String) extends ProcessRunner:
   def runNode(ignored: String, entry: String): Either[String, RunOutput] =
     scala.util.Try {
-      val pb = new ProcessBuilder("node", entry).directory(new java.io.File(dir))
+      val pb = new ProcessBuilder("node", s"--stack-size=${NodeRunner.StackSizeKb}", entry).directory(new java.io.File(dir))
       val p = pb.start()
       p.getOutputStream.close()
       val errF = java.util.concurrent.CompletableFuture.supplyAsync(() => new String(p.getErrorStream.readAllBytes(), StandardCharsets.UTF_8))
@@ -15,3 +15,8 @@ final class NodeRunner(dir: String) extends ProcessRunner:
       val code = p.waitFor()
       RunOutput(out, errF.get(), code)
     }.toEither.left.map(e => String.valueOf(e.getMessage))
+
+object NodeRunner:
+  /** §8.5: MAX_CALL_DEPTH=10000 段の非末尾再帰が JS 側でもネイティブのスタック溢れより先に深さ上限に達するための V8 スタック（KB）。
+    * OS のメインスレッドスタック（通常 8MB）を超えない値にする。 */
+  val StackSizeKb: Int = 4096

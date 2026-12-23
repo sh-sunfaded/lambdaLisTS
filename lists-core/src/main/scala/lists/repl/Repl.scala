@@ -29,8 +29,8 @@ final case class Repl(
 
   private def errorsJson(ds: Vector[Diagnostic]): String = arr(ds.map(d => sorted(DiagJson.diagnostic(d))))
   private def fail(id: String, ds: Vector[Diagnostic]): String = obj("id" -> id, "ok" -> "false", "errors" -> errorsJson(ds))
-  private def failMsg(id: String, kind: String, message: String): String =
-    obj("id" -> id, "ok" -> "false", "errors" -> arr(Vector(obj("kind" -> str(kind), "message" -> str(message)))))
+  private def failMsg(id: String, kind: DiagKind, message: String): String =
+    fail(id, Vector(Diagnostic.error(kind, Span(contextFile, 0, 0, 1, 1), message)))
 
   /** 読み込んだ effect 宣言から host を再構築して注入する（mock モードのみ）。 */
   private def refreshHost(effects: TreeMap[String, Type], als: Types.AliasEnv, cache0: ModuleCache): (Interp.Globals, ModuleCache, Boolean) =
@@ -43,7 +43,7 @@ final case class Repl(
   def handleLine(line: String): (Option[String], Repl) =
     scala.util.Try(ujson.read(line)).toOption match
       case None =>
-        (Some(obj("ok" -> "false", "errors" -> arr(Vector(obj("kind" -> str("parse-error"), "message" -> str("invalid JSON line")))))), this)
+        (Some(failMsg("null", DiagKind.ParseError, "invalid JSON line")), this)
       case Some(req) =>
         val idV: ujson.Value = req.objOpt.flatMap(_.get("id")).getOrElse(ujson.Null)
         val id = ujson.write(idV)
@@ -54,13 +54,17 @@ final case class Repl(
           case Some("eval")     => val (r, s) = evalOp(id, strField("src")); (Some(r), s)
           case Some("test")     => val (r, s) = testOp(id); (Some(r), s)
           case Some("prop")     =>
-            val seedOpt = field("seed").flatMap(_.numOpt).map(_.toLong)
-            val (r, s) = propOp(id, strField("name"), seedOpt); (Some(r), s)
+            field("seed") match
+              case None => val (r, s) = propOp(id, strField("name"), None); (Some(r), s)
+              case Some(v) =>
+                v.strOpt.flatMap(Rng.parseSeed) match
+                  case Some(sd) => val (r, s) = propOp(id, strField("name"), Some(sd)); (Some(r), s)
+                  case None => (Some(failMsg(id, DiagKind.ParseError, s"seed は 0x で始まる 16 進文字列で指定してください: ${ujson.write(v)}")), this)
           case Some("reload")   => val (r, s) = reloadOp(id, strField("file")); (Some(r), s)
           case Some("host-log") => (Some(hostLogOp(id)), this)
           case Some("type-of")  => val (r, s) = typeOfOp(id, strField("src")); (Some(r), s)
           case other =>
-            (Some(failMsg(id, "parse-error", s"unknown op: ${other.getOrElse("")}")), this)
+            (Some(failMsg(id, DiagKind.ParseError, s"unknown op: ${other.getOrElse("")}")), this)
 
   private def evalOp(id: String, src: String): (String, Repl) =
     val (program, parseDiags) = Parser.parseProgram(Lexer.tokenize(src, "repl.ume"))
@@ -96,12 +100,12 @@ final case class Repl(
           (obj("id" -> id, "ok" -> "false", "failures" -> arr(results.filterNot(_.pass).map(x =>
             obj("example" -> str(s"example ${x.index}"), "actual" -> str(Values.print(x.actual)),
               "expected" -> str(Values.print(x.expected)))))), next)
-      case Left(e) => (failMsg(id, "internal-error", e.message), next)
+      case Left(e) => (failMsg(id, DiagKind.InternalError, e.message), next)
 
   private def propOp(id: String, name: String, seedOpt: Option[Long]): (String, Repl) =
     val sd = seedOpt.getOrElse(seed)
     defs.collectFirst { case p: CoreDef.Prop if p.name == name => p } match
-      case None => (failMsg(id, "unbound-symbol", s"prop が見つかりません: '$name'"), this)
+      case None => (failMsg(id, DiagKind.UnboundSymbol, s"prop が見つかりません: '$name'"), this)
       case Some(p) =>
         val (outcome, st) = PropRun.runProp(p.name, p.params, p.body, globals, aliases, sd, PropRun.DefaultMaxTrials,
           EvSt.empty.copy(hostLog = hostLog))
@@ -123,14 +127,14 @@ final case class Repl(
           val (g1, c1, mock1) = copy(globals = l.globals).refreshHost(checked.effects, checked.typeAliases, cache1)
           (obj("id" -> id, "ok" -> "true"),
             copy(defs = defs ++ l.defs, globals = g1, cache = c1, mockActive = mock1, contextFile = abs, aliases = checked.typeAliases))
-        case Left(e) => (failMsg(id, "internal-error", e.message), copy(cache = cache1))
+        case Left(e) => (failMsg(id, DiagKind.InternalError, e.message), copy(cache = cache1))
 
   private def typeOfOp(id: String, src: String): (String, Repl) =
     val (exprOpt, diags) = Parser.parseExpr(src, "repl.ume")
     if diags.nonEmpty then (fail(id, diags), this)
     else
       exprOpt match
-        case None => (failMsg(id, "parse-error", "式としてパースできません"), this)
+        case None => (failMsg(id, DiagKind.ParseError, "式としてパースできません"), this)
         case Some(expr) =>
           val core = Desugar.desugarExpr(expr)
           val (result, st) = Checker.createContext(defs, contextFile, cache, loader)
@@ -141,5 +145,21 @@ final case class Repl(
               "type" -> str(Types.printType(Types.normalizeType(t, result.typeAliases), result.typeAliases))), copy(cache = st2.cache))
 
 object Repl:
+  /** `lists test`: ファイルを読み込み、example と全 prop をインタプリタで評価する。応答 JSON 行と成否を返す。 */
+  def runTests(file: String, seed: Long, loader: ModuleLoader): (Vector[String], Boolean) =
+    val r0 = create(Host.Mode.Mock, seed, loader)
+    val (reloadResp, r1) = r0.reloadOp("\"reload\"", file)
+    val ok0 = !reloadResp.contains("\"ok\":false")
+    if !ok0 then (Vector(reloadResp), false)
+    else
+      val (testResp, r2) = r1.testOp("\"test\"")
+      val props = r2.defs.collect { case p: CoreDef.Prop => p.name }
+      val (propResps, _) = props.foldLeft((Vector.empty[String], r2)) { case ((acc, r), n) =>
+        val (resp, rn) = r.propOp(ujson.write(ujson.Str("prop:" + n)), n, None)
+        (acc :+ resp, rn)
+      }
+      val all = testResp +: propResps
+      (all, all.forall(x => !x.contains("\"ok\":false")))
+
   def create(mode: Host.Mode, seed: Long, loader: ModuleLoader): Repl =
     Repl(Vector.empty, "repl.ume", Interp.stdlibGlobals, ModuleCache.empty, mode, false, Vector.empty, seed, Keys.emptyMap, loader)

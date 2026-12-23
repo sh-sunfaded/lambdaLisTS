@@ -269,7 +269,7 @@ object PropRun:
     import JsonOut.*
     outcome match
       case Outcome.Pass(trials) =>
-        obj("id" -> id, "ok" -> "true", "prop" -> str(name), "seed" -> uint(seed), "trials" -> int(trials.toLong))
+        obj("id" -> id, "ok" -> "true", "prop" -> str(name), "seed" -> str(lists.util.Rng.formatSeed(seed)), "trials" -> int(trials.toLong))
       case Outcome.NotGeneratable(p) =>
         obj("id" -> id, "ok" -> "false", "errors" -> arr(Vector(obj(
           "kind" -> str("type-mismatch"),
@@ -277,7 +277,7 @@ object PropRun:
       case Outcome.Fail(trials, cex, shrunk, error) =>
         val bodyLit = printCore(substParams(body, params, shrunk.map(_._2)))
         val base = Vector(
-          "id" -> id, "ok" -> "false", "prop" -> str(name), "seed" -> uint(seed), "trials" -> int(trials.toLong),
+          "id" -> id, "ok" -> "false", "prop" -> str(name), "seed" -> str(lists.util.Rng.formatSeed(seed)), "trials" -> int(trials.toLong),
           "counterexample" -> obj(cex.map { case (n, v) => n -> value(v) }*),
           "shrunk" -> obj(shrunk.map { case (n, v) => n -> value(v) }*),
           "fix" -> obj("op" -> str("insert"), "path" -> str(s"(prop $name)"), "template" -> str(s"(example $bodyLit => false)")))

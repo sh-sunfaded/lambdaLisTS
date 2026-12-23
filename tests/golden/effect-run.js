@@ -46,39 +46,47 @@ const $stdlib_eq = (a, b) => structuralEqual(a, b);
 const $stdlib_str = (a) => $print(a);
 const $stdlib_str_concat = (...a) => a.join("");
 
+const $D = (globalThis[Symbol.for("lists.depth")] ??= { n: 0 });
+function $enter() { if (++$D.n > 10000) { $D.n--; throw new Error("internal-error: 再帰深さの上限 10000 を超えました（§8.5）"); } }
 export async function run(host, x) {
-  const $r1 = (await host.log((await $stdlib_str_concat("run:", (await $stdlib_str(x))))));
-  if ($r1 !== null && $r1.tag === "Err") return $r1;
-  const $r2 = (await host.db("get", (await $stdlib_str(x))));
-  if ($r2 !== null && $r2.tag === "Err") return $r2;
-  const v = ($r2 !== null && $r2.tag === "Ok") ? $r2.value : $r2;
-  const $s3 = v;
-  if ($s3 === null) {
-    return (await ok(x));
-
-  }
-  else {
-    const s = $s3;
-    return (await ok((await $stdlib_add(x, 1))));
-
-  }
-}
-export async function count_down(host, n) {
-  while (true) {
-    if ((await $stdlib_eq(n, 0))) {
-      return (await ok(0));
-
-    } else {
-      const $r4 = (await host.log((await $stdlib_str(n))));
-      if ($r4 !== null && $r4.tag === "Err") return $r4;
-      const $a5 = host;
-      const $a6 = (await $stdlib_sub(n, 1));
-      host = $a5;
-      n = $a6;
-      continue;
+  $enter();
+  try {
+    const $r1 = (await host.log((await $stdlib_str_concat("run:", (await $stdlib_str(x))))));
+    if ($r1 !== null && $r1.tag === "Err") return $r1;
+    const $r2 = (await host.db("get", (await $stdlib_str(x))));
+    if ($r2 !== null && $r2.tag === "Err") return $r2;
+    const v = ($r2 !== null && $r2.tag === "Ok") ? $r2.value : $r2;
+    const $s3 = v;
+    if ($s3 === null) {
+      return (await ok(x));
 
     }
-  }
+    else {
+      const s = $s3;
+      return (await ok((await $stdlib_add(x, 1))));
+
+    }
+  } finally { $D.n--; }
+}
+export async function count_down(host, n) {
+  $enter();
+  try {
+    while (true) {
+      if ((await $stdlib_eq(n, 0))) {
+        return (await ok(0));
+
+      } else {
+        const $r4 = (await host.log((await $stdlib_str(n))));
+        if ($r4 !== null && $r4.tag === "Err") return $r4;
+        const $a5 = host;
+        const $a6 = (await $stdlib_sub(n, 1));
+        host = $a5;
+        n = $a6;
+        continue;
+
+      }
+    }
+  } finally { $D.n--; }
 }
 {
   const actual = (await run({ log: ((s) => {

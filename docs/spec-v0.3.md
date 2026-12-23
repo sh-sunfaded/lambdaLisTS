@@ -27,6 +27,7 @@ Backend: JavaScript (ES2022, ESM)
 | v0.1 | 初版（P0仕様） |
 | v0.2 | 再考証による修正（25件の問題を修正、4決定を反映） |
 | v0.3 | P1完了に伴う版上げ。M19–M24の変更を反映（§10.1 host-log op文書化、§10.5 CLI一覧更新、Option生値表現、split("")挙動、decimal追加、defn!完全実装、prop実評価、host DI） |
+| v0.3.1 | 総合検証（2026-12-23）の指摘を反映した明確化。§6.2 union 正規化は重複除去のみ、§6.5 コンストラクタの定義、§8.3 `=` は実行時の全フィールドを比べる、§8.5 呼び出し深さの数え方、§9 診断の並び順・kind 一覧・fix テンプレート、§10.1 seed は文字列・REPL エラーは Diagnostic、§10.3 空行とコメントの扱い、§10.5 `--seed` は `0x` 付き 16 進・`lists test`・`fmt --check`・終了コード、§11.1 可変長算術を削除、§11.2 decimal リテラルと範囲、§11.4 nth の小数添字は nil、§12.5 prop-runtime.js、§12.6 host 引数の検査 |
 
 ### 0.2 v0.2→v0.3 の主な変更点
 
@@ -267,7 +268,7 @@ type Type =
 ### 6.2 型の等価性
 
 - **構造的等価**（MUST）。名前的等価は採用しない。
-- union は正規化: 重複除去、nil の Option 糖衣、部分型の吸収（`T | T = T`）。正規表示はバイト順ソート。
+- union は正規化: 重複除去（`T | T = T`）と nil の Option 糖衣。正規表示はバイト順ソート。メンバー間の部分型の吸収（`{a,b} | {a}` を `{a}` にまとめる等）は **行わない**。
 - obj は **幅部分型**: `{a, b}` は `{a}` に代入可能。
 
 ### 6.3 双方向型付け
@@ -311,7 +312,14 @@ match のパターン行列に対し:
 1. **網羅性**: 全ケースが覆われているか。覆われていなければ missing パターンを報告。
 2. **冗長性**: 到達不能なアームを警告。
 
-判別union に対しては tag フィールドによる分解が効率的。
+パターン行列の有用性判定（Maranget 2007）で行う。型ごとのコンストラクタは次のとおり:
+
+- 有限: `bool`（true / false）、`nil`、文字列リテラル型（その文字列）、`obj`（フィールド列を引数に持つ 1 コンストラクタ）
+- `union`: 各メンバーのコンストラクタの和。メンバーがすべて有限のときだけ完全な集合になる
+- 無限: `(Array T)`（長さごと）、`number`・`decimal`・`string`（リテラルごと）
+- 分解しない: `Result`・関数・型変数（変数・`_` でのみ網羅できる）
+
+missing は貼れるパターンで報告する。値が 1 つしかない型（判別用の tag など）はその値を書き、無限な型の残りは `_` で表す（例: `(obj (tag "A"))`、`(obj (a true) (b false))`、`_`）。
 
 ---
 
@@ -391,7 +399,7 @@ null は nil に対応。undefined は存在しない（MUST）。
 - プリミティブ: `===`
 - decimal: SCALE=18固定小数点として値の等価
 - 配列: 長さと各要素の再帰的等価
-- オブジェクト: キー集合と各値の再帰的等価（ソート済みキー）
+- オブジェクト: キー集合と各値の再帰的等価（ソート済みキー）。比べるのは **実行時の値が持つ全フィールド**。幅部分型（§6.2）で渡した値は余分なフィールドを保持しており、それも比較に含まれる（型上同じ `(obj (a : number))` でも `(obj (a 1) (b 2))` と `(obj (a 1))` は等しくない）
 - Result: tag と value の等価
 - **循環 `=` は循環検出で実行時エラー**（M16採用）
 
@@ -405,6 +413,8 @@ do 内で Err が発生した場合、残りの bind と本体をスキップし
   - JS: 自己再帰ループ化＋相互再帰トランポリン（SCC解析、thunk印は `Symbol("lists.tail")`）
   - インタプリタ: 末尾ループ
 - 非末尾再帰の深さ上限: `MAX_CALL_DEPTH = 10000`。上限超過時はパニックせず `internal-error` を返す。
+  - 深さ = 非末尾位置で活性中の `defn`/`defn!` の数。末尾呼び出しは呼び出し元の活性化を引き継ぐ。名前のない `fn` の呼び出しは数えない。両バックエンドで同じ数え方をする（MUST）。
+  - JS バックエンドは各関数の入口でカウンタを増減する。CLI は node を `--stack-size=4096` で起動し、ネイティブのスタック溢れより先に上限に達するようにする。
 - 末尾位置: `Lam.body` / `Let.body` / `If.then`・`else` / `Match`各アーム / `Do.body`。
 
 ### 8.6 実行時エラー定義のバックエンド中立化
@@ -428,6 +438,10 @@ do 内で Err が発生した場合、残りの bind と本体をスキップし
 | unknown-effect | エフェクト検査 | 未宣言エフェクト |
 | arity-mismatch | 型検査 | 引数の数 |
 | name-convention | 検査 | camelCase等の違反（M18実装済み） |
+| duplicate-definition | 型検査 | 同じ名前の定義が 2 つ以上ある |
+| type-syntax-error | 型検査 | 未定義の型名・型として読めない注釈 |
+| import-not-found | モジュール | import 先のファイルがない・読めない |
+| not-exported | モジュール | import した名前が相手側で export されていない |
 | module-cycle | モジュール | 循環参照 |
 | decimal-division-by-zero | 実行時 | decimal ゼロ除算 |
 | decimal-overflow | 実行時 | decimal オーバーフロー |
@@ -455,9 +469,12 @@ type Patch =
 
 - path は ASTパス（§10.2）。
 - template は UmeLispソース。AIがそのまま貼れる。
-- 型不一致: 期待型のプレースホルダを含むテンプレート。
+- 型不一致: 式の位置では、期待型の値として型検査を通るプレースホルダ式（`0`・`""`・`false`・`nil`・`0.0d`・`(array)`・`(ok …)`・`(obj …)`・`(fn (x0 : T) : R …)`）で置換する。決められない型（型変数など）や、引数注釈など式でない位置には fix を付けない。
+- 引数の数の不一致: 期待数のプレースホルダ引数を持つ呼び出し全体で置換する。
 - 網羅性不足: 不足アームのテンプレート。
-- エフェクト違反: `defn!` への変更テンプレート。
+- エフェクト違反: フォーム全体を `defn!` 版のソースで置換する。ユーザー宣言エフェクトを直接呼び、第1引数が obj でなければ `(host : (obj …))` を先頭に足す。
+
+診断は重複を除き、span（ファイル・開始・終了）の順に並べて返す（MUST）。
 - name-convention: kebab-case変換テンプレート（MUST、M18）。
 
 ### 9.4 エラー回復
@@ -489,13 +506,17 @@ type Patch =
 出力:
 
 ```json
-{"id": 1, "ok": true, "defined": "add", "type": "(fn (number number) number)"}
+{"id": 1, "ok": true, "defined": "add", "type": "(fn (number number) : number)"}
 {"id": 2, "ok": false, "errors": [Diagnostic, ...]}
-{"id": 3, "ok": false, "counterexample": {...}, "shrunk": {...}, "seed": "..."}
+{"id": 3, "ok": false, "counterexample": {...}, "shrunk": {...}, "seed": "0x5EED1A7C2B219D4F"}
 {"id": 6, "ok": true, "host": "mock", "calls": [{"effect": "db", "args": ["5"]}]}
 ```
 
 op: `eval` / `test` / `prop` / `reload` / `type-of` / `host-log` / `quit`。
+
+- `prop` の入力は任意で `"seed": "0x…"`（§10.5 と同じ 16 進文字列）を取る。出力の `seed` は `0x` + 大文字 16 桁の文字列（JSON 数値にすると 2^53 を超える値が JS で丸まるため）。
+- `type` の型表記は `(fn (引数型 …) : 戻り型)` の表示形。ソースに貼る型（§3.3）は引数に名前が要る。
+- エラー応答（未知 op・不正な JSON・未知の prop を含む）の `errors` はすべて §9.2 の Diagnostic（severity・span つき）。
 
 **host-log 応答形式**（M24文書化）:
 - `host`: 注入されたホスト名。未注入時は `calls: []`。
@@ -522,7 +543,11 @@ ASTノードを一意に指す文字列パス:
 - インデント: 2スペース。
 - 1行の最大長: なし（S式なので折り返し規則が単純）。
 - リスト要素の改行: defn・match・do は各要素を改行。その他は1行。
-- トリビア（コメント・空行）を保持。
+- トリビア（コメント・空行）を保持:
+  - トップレベルのフォーム間・コメント間の空行は、元が 1 行以上なら 1 行に正規化して残す。フォーム内の空行は残さない。
+  - コメントは直後の要素の前に、その要素と同じ字下げで 1 行ずつ置く。閉じ括弧・`:`・`=>` の直前のコメントはその後ろの要素へ移る。
+  - 整形でコメントが失われる場合は整形せず、原文を返す（`internal-error`）。
+- 複数行になったリストは要素を 1 行ずつ字下げし、閉じ括弧は最後の要素の行に付ける。
 - 冪等（MUST）: 整形後の再整形で変化しない。
 
 ### 10.4 ソースマップ
@@ -535,15 +560,21 @@ JSバックエンドは **ソースマップ v3** を出力し MUST、以下を�
 ### 10.5 CLI 一覧
 
 ```
-lists compile <file.ume> [--backend js] [--out <dir>]
+lists compile <file.ume> [--backend js] [--out <dir>] [--seed <hex>]
 lists fmt <file.ume> [--check]
 lists repl [--host mock] [--seed <hex>]
-lists test <file.ume>
+lists test <file.ume> [--seed <hex>]
+lists check <file.ume>
+lists run [--backend js] <file.ume>
 ```
 
-- `--backend`: バックエンド指定（デフォルト `js`）。環境変数 `LISTS_BACKEND` でも指定可。
+- `--backend`: バックエンド指定（デフォルト `js`）。未指定時は環境変数 `LISTS_BACKEND`、それもなければ `js`。
 - `--host`: ホスト注入（`mock` 等）。未指定時は `calls: []`。
-- `--seed`: prop評価用シード（hex）。デフォルト `DEFAULT_SEED=0x5EED1A7C2B219D4F`。
+- `--seed`: prop評価用シード。表記は `0x` に続く 1〜16 桁の 16 進数のみ（大小文字不問）。10 進や接頭辞なしは exit 2。デフォルト `DEFAULT_SEED=0x5EED1A7C2B219D4F`。
+- `test`: example と全 prop をインタプリタで評価し、REPL の `test`・`prop` と同じ応答を 1 行 1 JSON で出す。
+- `fmt --check`: ファイルを書き換えず、`{"diagnostics": [...], "unformatted": [ファイル…]}` を出す。
+- `check`: 診断だけを出す。`run`: コンパイルして example を実行する（差分テスト用）。
+- 終了コード: 0 = 成功（警告だけなら成功）、1 = エラー診断あり・test 失敗・fmt --check で未整形あり、2 = 引数の誤り。
 
 ---
 
@@ -553,7 +584,7 @@ lists test <file.ume>
 
 | 名前 | 型 |
 |---|---|
-| `+ - * /` | `(fn (number number) number)` （可変長も可） |
+| `+ - * /` | `(fn (number number) number)`（2 引数のみ。可変長は §1 原則5「1つのことを1つの方法で」に反するため採らない） |
 | `< > <= >=` | `(fn (number number) bool)` |
 | `=` | `(fn (T T) bool)` 構造的等価 |
 | `mod` | `(fn (number number) number)` |
@@ -565,10 +596,10 @@ lists test <file.ume>
 |---|---|
 | `to-dec` | `(fn (number) decimal)` |
 | `to-num` | `(fn (decimal) number)` |
-| decimalリテラル | `1.50d` 形式。SCALE=18固定小数点 |
+| decimalリテラル | `1.50d` 形式（`/-?[0-9]+\.[0-9]+d/`）。小数部は 1〜18 桁。`1d`・指数つき・19 桁以上は parse-error（黙って丸めない） |
 | 演算 | `+ - * /` は decimal にも対応。half-away丸め |
 
-- i128/BigIntビット一致を保証。
+- i128/BigIntビット一致を保証。値の範囲はスケール済み整数で i128 全域（-2^127 〜 2^127-1）。範囲外は `decimal-overflow`。
 - SCALE桁印字。
 - エラー: `decimal-division-by-zero` / `decimal-overflow`。
 
@@ -588,7 +619,7 @@ lists test <file.ume>
 | 名前 | 型 |
 |---|---|
 | `array` | `(fn (T ...) (Array T))` |
-| `nth` | `(fn ((Array T) number) (Option T))` | 小数添字は不可 |
+| `nth` | `(fn ((Array T) number) (Option T))` | 小数添字・負・範囲外・NaN は nil |
 | `count` | `(fn ((Array T)) number)` | |
 | `slice` | `(fn ((Array T) number number) (Array T))` | |
 | `push` | `(fn ((Array T) T) (Array T))` | 不変 |
@@ -664,6 +695,8 @@ export function structuralEqual(a, b) { /* 再帰的等価、循環検出付き 
 
 bind・map-result・traverse は生成コードにインライン展開（runtimeに置かない）。
 
+prop を含むモジュールは別ファイル `prop-runtime.js`（`runProps` を export）も出力する。runtime.js の 3 export の制約は prop-runtime.js には及ばない。
+
 ### 12.6 ホストインターフェース
 
 ```javascript
@@ -675,6 +708,8 @@ const host = {
 ```
 
 グローバル注入は禁止（MUST）。`defn!` の第一引数として明示的に渡す、または REPL の `--host` で注入。
+
+ユーザー宣言エフェクトを呼ぶ `defn!` は、引数がなければ、または第1引数が obj 型でなければ `effect-violation`（型検査で拒否する）。
 
 ### 12.7 バックエンド抽象（M13実装済み）
 

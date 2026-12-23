@@ -22,7 +22,8 @@ object Decimal:
     if inRange(r) then Right(r) else Left(ErrOverflow)
 
   private def signed(neg: Boolean, q: BigInt): Either[String, BigInt] =
-    if q > DecMax then Left(ErrOverflow) else Right(if neg then -q else q)
+    val r = if neg then -q else q
+    if inRange(r) then Right(r) else Left(ErrOverflow)
 
   /** (a*b)/S を round-half-away-from-zero で。 */
   def mul(a: BigInt, b: BigInt): Either[String, BigInt] =
@@ -61,7 +62,7 @@ object Decimal:
         if !expOk then None
         else
           val scaled = BigInt(bd.setScale(Scale, RoundingMode.HALF_UP).unscaledValue)
-          if scaled > DecMax || scaled < -DecMax then None else Some(scaled)
+          if inRange(scaled) then Some(scaled) else None
       }
 
   /** number → decimal。最短往復表記から変換（NaN/Inf・範囲外は ErrOverflow）。 */
