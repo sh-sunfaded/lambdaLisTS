@@ -13,5 +13,8 @@ import UmeLisp.Typing.Examples
 import UmeLisp.Safety.SubTrans
 import UmeLisp.Safety.Canon
 import UmeLisp.Safety.Pattern
+import UmeLisp.Safety.Inversion
+import UmeLisp.Safety.Basic
+import UmeLisp.Safety.Soundness
 import UmeLisp.Tests.Eval
 import UmeLisp.Audit
