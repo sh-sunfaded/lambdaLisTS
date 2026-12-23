@@ -2,22 +2,47 @@
 
 English | [日本語](README.ja.md)
 
-Scala 3 (JVM) implementation of UmeLisp (specification: [docs/spec-v0.3.md](docs/spec-v0.3.md), P0 + P1).
-Includes lexical analysis, parser, desugaring (Core IR), bidirectional type checking, exhaustiveness checking, effect/module checking, interpreter, JS backend, formatter, and REPL.
+UmeLisp is a statically typed, S-expression based language built to keep AI-generated code disciplined by construction. This repository contains its **Scala 3 (JVM) implementation**. The normative specification is [docs/spec-v0.3.md](docs/spec-v0.3.md) (P0 + P1).
 
-## Structure
+## The language at a glance
 
-| Project | Content |
+```lisp
+(type Money (obj (amount : number) (currency : string)))
+
+(defn add-money (a : Money) (b : Money) : (Result Money string)
+  (if (= a.currency b.currency)
+    (ok (obj (amount (+ a.amount b.amount)) (currency a.currency)))
+    (err (str-concat "currency mismatch: " a.currency " vs " b.currency))))
+
+(example (add-money (obj (amount 1) (currency "JPY"))
+                    (obj (amount 2) (currency "JPY")))
+  => (ok (obj (amount 3) (currency "JPY"))))
+```
+
+(Excerpt from [`tests/fixtures/money.ume`](tests/fixtures/money.ume).)
+
+- Pure (`defn`) and effectful (`defn!`) functions are separated syntactically; effect calls carry a trailing `!`.
+- Bidirectional type checking: function signatures are mandatory and only locals are inferred. There are no escape hatches such as `any`, casts, or `eval`.
+- `match` is checked for exhaustiveness (Maranget) and redundant arms.
+- Diagnostics are machine-readable JSON and carry `fix` patch templates.
+- Deterministic by design: kebab-case is enforced, the formatter is unique, and `prop` uses an own splitmix64 PRNG with explicit seeds.
+- Proper tail calls run on a constant stack (§8.5).
+- Tests live in the source: `example` for deterministic cases and `prop` for property-based tests with counterexample shrinking.
+
+## Project structure
+
+| Path | Content |
 |---|---|
-| `lists-core` | Library (`lexer` → `parser` → `desugar` → `typeck` (including exhaustiveness checking) → `effect` / `module` → `eval` / `backend` (JS・mock), `fmt`, `repl`, `diag`) |
-| `lists-cli` | CLI / REPL (I/O only. Processing logic is in core) |
-
-`tests/fixtures` and `tests/golden` are test sources and expected outputs.
+| `lists-core` | Library: `lexer` → `parser` → `desugar` (Core IR) → `typeck` (incl. exhaustiveness) → `effect` / `module` → `eval` / `backend` (JS, mock), plus `fmt`, `repl`, `diag` |
+| `lists-cli` | CLI / REPL (I/O only; logic lives in core) |
+| `docs` | Normative specification and backend guide |
+| `scripts` | End-to-end CLI smoke test |
+| `tests/fixtures`, `tests/golden` | Test sources and expected outputs |
 
 ## Requirements
 
 - JDK 21 or later, sbt 2.x (Scala 3.9.0)
-- Node.js for executing generated JS (and its tests)
+- Node.js, to execute the generated JS (and its tests)
 
 ## Build and test
 
@@ -29,13 +54,14 @@ sbt test
 SBT=sbt bash scripts/lists-smoke-scala.sh
 ```
 
-`sbt test` runs core + cli ScalaTest / ScalaCheck (including golden comparisons and interpreter vs generated JS differential tests); the smoke script covers 26 CLI cases (`SMOKE: 26/26`).
+`sbt test` runs the core + cli ScalaTest / ScalaCheck suites, including golden comparisons and interpreter-vs-generated-JS differential tests. The smoke script drives the compiled CLI through 26 end-to-end cases (`SMOKE: 26/26`).
 
 ## Usage
 
-Subcommands are `check` / `compile` / `run` / `fmt` / `repl`. Due to deep recursion the JVM runs with `-Xss512m` (already configured with `sbt run`). When launching directly: `java -Xss512m -cp <classpath> lists.cli.Main ...`.
+Subcommands are `check` / `compile` / `run` / `fmt` / `repl`. Because of deep recursion, the JVM runs with `-Xss512m` (preconfigured for `sbt run`; `Main` also executes its logic on a thread with a 512 MiB stack). To launch directly: `java -Xss512m -cp <classpath> lists.cli.Main ...`.
 
 ```bash
+sbt "cli/run check tests/fixtures/money.ume"
 sbt "cli/run compile tests/fixtures/money.ume tests/fixtures/cart.ume --out out"
 sbt "cli/run run --backend mock tests/fixtures/fact.ume"
 sbt "cli/run run --backend js tests/fixtures/fact.ume"
@@ -43,21 +69,29 @@ sbt "cli/run fmt tests/fixtures/money.ume"
 sbt "cli/run repl --host mock --seed 42"
 ```
 
-### compile — checks + backend output (§10.5)
+### check: diagnostics only
+
+`check <files…>` type-checks the given files and prints diagnostics as JSON to stdout. No files are written. The exit code is 0 when no error-severity diagnostic exists, 1 otherwise.
+
+### compile: checks + backend output (§10.5)
 
 `compile <files…> [--out dir] [--backend js|mock] [--seed N]`
 
-- Diagnostics are output to stdout as one-line JSON `Diagnostic[]` (`[]` when there are no errors). Exit codes: 0 (no errors) / 1 (errors) / 2 (bad arguments: unknown `--backend`, invalid `--seed`).
-- Outputs `<file>.js` and `<file>.js.map` (source map v3) per file, plus `runtime.js`. The generated JS runs as-is on Node (evaluates the example and shows the result).
+- Defaults: `--backend js`; `--out` defaults to the directory of the first input file.
+- Diagnostics are printed to stdout as one-line JSON `Diagnostic[]` (`[]` when empty). Exit codes: 0 (no diagnostics) / 1 (diagnostics present) / 2 (bad arguments: unknown `--backend`, invalid `--seed`).
+- Writes `<file>.js` and `<file>.js.map` (source map v3) per file, plus `runtime.js`. The generated JS runs as-is on Node (it evaluates the examples and prints the results).
 
 ```bash
 node --enable-source-maps out/cart.js
 ```
 
 - `--seed` is embedded in the generated JS as the prop seed.
-- `run` compiles including imports into a temporary directory and executes. `--backend mock` evaluates examples on the interpreter; `--backend js` runs the generated JS on Node.
 
-#### Diagnostic JSON format (§9)
+### run: compile and execute
+
+`run [--backend js|mock] <files…>` (default: `js`). Compiles the files together with their imports into a temporary directory and executes them: on the interpreter for `mock`, on Node for `js`. The program's stdout is printed.
+
+### Diagnostic JSON format (§9)
 
 ```json
 [
@@ -77,13 +111,13 @@ node --enable-source-maps out/cart.js
 - `data`: per-kind details (`expected`/`actual`, `missing` patterns for exhaustiveness checking, AST paths, etc.)
 - `fix`: auto-fix patch. `op` is `replace` / `insert` / `delete`, `path` is the §10.2 AST path
 
-### fmt — consistent formatting (in-place, §10.3)
+### fmt: deterministic formatting (in-place, §10.3)
 
-`fmt <files…>`. Indent is 2 spaces, comments are preserved, and it is idempotent. Files with parse errors are left unchanged; diagnostics are output as JSON and exit code 1 is returned.
+`fmt <files…>`. Two-space indent, comments preserved, idempotent. Files with diagnostics are left unchanged; diagnostics are printed as JSON and the exit code is 1.
 
-### repl — JSON Lines REPL (§10.1)
+### repl: JSON Lines REPL (§10.1)
 
-`repl [--host none|mock] [--seed N]`. Receives one JSON request per line from stdin and responds with one JSON per line on stdout (`quit` alone exits without a response).
+`repl [--host none|mock] [--seed N]` (defaults: `--host none`, fixed default seed). Receives one JSON request per line on stdin and answers one JSON per line on stdout (`quit` exits without a response).
 
 ```json
 {"id": 1, "op": "eval", "src": "(defn add (a : number) (b : number) : number (+ a b))"}
@@ -104,9 +138,14 @@ node --enable-source-maps out/cart.js
 
 ## Implementation notes
 
-- Implemented in a pure functional style (no `var` / `null` / throwing exceptions. Errors are `Either` and `Diagnostic`). Associative containers are `TreeMap` only, for determinism. Randomness is own splitmix64.
+- Pure functional style, enforced with wartremover's `Warts.unsafe`: no `var` / `null` / thrown exceptions. Errors are `Either` and `Diagnostic`. Associative containers are `TreeMap` only, for determinism. Randomness is an own splitmix64.
 - Tail calls execute on a constant stack (§8.5).
 - Extensions not included in v0.3 (char / map / set / ref / builder / bytes / letrec etc.) are unsupported.
+
+## Documentation
+
+- [docs/spec-v0.3.md](docs/spec-v0.3.md): normative language specification (P0 + P1)
+- [docs/backends.md](docs/backends.md): the `Backend` trait and `--backend` selection
 
 ## License
 
