@@ -72,12 +72,28 @@ object JsNames:
 
   val RuntimeExports: Vector[String] = Vector("ok", "err", "structuralEqual")
 
+  /** 利用者のシンボル名 → JS 識別子（§12.3）。
+    * 単射にする: `-` → `_`（kebab-case 強制により利用者名に `_` は現れない）、
+    * それ以外の記号は `$` + 固有コード（利用者名は英字始まりで `$` を含まないため衝突しない）。
+    * 例: `foo?` → `foo$q`、`foo-q` → `foo_q`、`a?b` → `a$qb`。予約語は `$` 接頭辞で回避。 */
   def jsName(name: String): String =
+    val n1 = name.flatMap {
+      case '-' => "_"
+      case '?' => "$q"
+      case '!' => "$bang"
+      case '<' => "$lt"
+      case '>' => "$gt"
+      case '=' => "$eq"
+      case c   => c.toString
+    }
+    if Reserved.contains(n1) then "$" + n1 else n1
+
+  /** stdlib 名の旧来の写像（`$stdlib_` 接頭辞で利用者名と名前空間が分かれているため変更しない）。 */
+  private def legacyName(name: String): String =
     val n0 = name
       .replace("->", "_to_").replace("<=", "_le_").replace(">=", "_ge_")
       .replace("<", "_lt_").replace(">", "_gt_").replace("=", "_eq_").replace("-", "_")
-    val n1 = if n0.endsWith("?") then n0.dropRight(1) + "_q" else n0
-    if Reserved.contains(n1) then "$" + n1 else n1
+    if n0.endsWith("?") then n0.dropRight(1) + "_q" else n0
 
   private def stdlibAlias(name: String): Option[String] = name match
     case "+"  => Some("add")
@@ -93,7 +109,7 @@ object JsNames:
 
   def stdlibJsName(name: String): String = stdlibAlias(name) match
     case Some(a) => "$stdlib_" + a
-    case None    => "$stdlib_" + jsName(name)
+    case None    => "$stdlib_" + legacyName(name)
 
   def litJs(v: Value): String = v match
     case Value.Nil    => "null"
