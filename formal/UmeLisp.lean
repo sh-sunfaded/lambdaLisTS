@@ -1,3 +1,14 @@
--- UmeLisp 形式検証のルート。各ステージのモジュールはここから import する。
--- ステージ0時点では中身はなく、ビルドが通ることだけを確認する。
+-- UmeLisp 形式検証のルート。
 import UmeLisp.Basic
+import UmeLisp.Syntax.Type
+import UmeLisp.Syntax.Core
+import UmeLisp.Syntax.Value
+import UmeLisp.Semantics.Decimal
+import UmeLisp.Semantics.Model
+import UmeLisp.Semantics.Prim
+import UmeLisp.Semantics.BigStep
+import UmeLisp.Typing.Subtype
+import UmeLisp.Typing.Typing
+import UmeLisp.Typing.Examples
+import UmeLisp.Tests.Eval
+import UmeLisp.Audit

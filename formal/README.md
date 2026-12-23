@@ -1,0 +1,24 @@
+# UmeLisp 形式検証（Lean 4）
+
+対象: main f417b7a、docs/spec-v0.3.md（v0.3.1）。Lean 4.37.0、core のみ（Mathlib なし）。
+
+```
+./check.sh   # lake build と sorry / admit / axiom 宣言の検出
+```
+
+## ステージ1: 定義と仕様・実装の対応
+
+| Lean | 仕様 | Scala 実装 | 備考 |
+|---|---|---|---|
+| `Syntax/Type.lean` `Ty` | §6.1、§3.3 | `ast.Type` | 型変数・エイリアスなし（Q3）。文字列リテラル型 `lit`（Q7） |
+| `Syntax/Core.lean` `Lit` `Pat` `Prim` `Expr` `Defn` | §2.3、§3.6、§5、§11 | `ast.Core`、`CPat`、`CoreDef.Defn` | span・`Core.Error` なし。stdlib は `Expr.prim`。`not` は仕様 §11 にない |
+| `Syntax/Value.lean` `Val` | §8.2 | `ast.Value` | number は `Float`、decimal はスケール済み `Int` |
+| `Semantics/Decimal.lean` | §11.2 | `util.Decimal` | add/sub/mul/div、half-away 丸め、i128 範囲、印字 |
+| `Semantics/Model.lean` `Model` | §11.2、§11.6、§8.3 | `Decimal.fromNum/toNum`、`NumFmt`、`%`、参照等価 | 公理ではなく引数（Q4〜Q6 と Float の剰余） |
+| `Semantics/Prim.lean` `valEq` `valPrint` ほか | §8.3、§11.3、§11.6 | `Values.structuralEqual/print`、`Interp` の補助 | |
+| `Semantics/BigStep.lean` `eval` ほか | §8.1、§8.4、§8.5、§8.6、§7.5、§12.6 | `Interp.evalCore/loop/apply/applyBuiltin/matchValue` | 燃料つき。結果は値か rt / wrong / timeout（Q2）。式のネスト上限は写していない |
+| `Typing/Subtype.lean` `Sub` | §6.2、§6.4 | `Unify.unify`（向きを決めて健全化） | Q1 |
+| `Typing/Typing.lean` `HasType` `PatTy` `Refutes` `PrimTy` `Exhaustive` `ValTy` `ProgTy` | §6.3、§6.5、§7.4（do）、§11 | `Check.infer/check/doBinds/collectMatchArms/matchPattern`、`Stdlib` | 純粋な部分のみ（Q3）。網羅性は意味的な前提 |
+| `Typing/Examples.lean` | §6.4 | ― | 反例 P1〜P3・P5 を規則が退けること、fact に型が付くこと |
+| `Tests/Eval.lean` | §8 | `PipelineSpec` 相当 | `#guard` による実行確認（定理ではない） |
+| `Audit.lean` | ― | ― | `#print axioms` |
