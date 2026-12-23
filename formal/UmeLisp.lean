@@ -16,5 +16,8 @@ import UmeLisp.Safety.Pattern
 import UmeLisp.Safety.Inversion
 import UmeLisp.Safety.Basic
 import UmeLisp.Safety.Soundness
+import UmeLisp.Exhaustive.Matrix
+import UmeLisp.Exhaustive.Sound
 import UmeLisp.Tests.Eval
+import UmeLisp.Tests.Exhaustive
 import UmeLisp.Audit

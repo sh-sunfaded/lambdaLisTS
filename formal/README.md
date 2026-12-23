@@ -22,3 +22,21 @@
 | `Typing/Examples.lean` | §6.4 | ― | 反例 P1〜P3・P5 を規則が退けること、fact に型が付くこと |
 | `Tests/Eval.lean` | §8 | `PipelineSpec` 相当 | `#guard` による実行確認（定理ではない） |
 | `Audit.lean` | ― | ― | `#print axioms` |
+
+## ステージ2: 純粋な部分の型安全性
+
+| Lean | 内容 |
+|---|---|
+| `Safety/SubTrans.lean` | `Sub.trans`（部分型の推移律） |
+| `Safety/Canon.lean` | 値の標準形 `canon` |
+| `Safety/Pattern.lean` | `refutes_sound`、`patTy_sound`、`exhaustive_findArm` |
+| `Safety/Inversion.lean` `Safety/Basic.lean` | 型付けの逆転補題、環境の補題 |
+| `Safety/Soundness.lean` | `type_safety`、`progress`、`preservation` |
+
+## ステージ3: 網羅性検査（§6.5）
+
+| Lean | 仕様 | Scala 実装 | 備考 |
+|---|---|---|---|
+| `Exhaustive/Matrix.lean` `covered` `checkExhaustive` | §6.5 | `Exhaustive.witness/checkExhaustive` | Maranget の U(P, (_ … _)) を型の列つき行列で。燃料つき |
+| `Exhaustive/Sound.lean` `checkExhaustive_sound` | §6.5 | ― | 検査が網羅と答えれば意味的な `Exhaustive` が成り立つ |
+| `Tests/Exhaustive.lean` | §6.5 | `lists check` の non-exhaustive | `#guard` 21 件。Scala との差分テストの期待値 |
