@@ -53,9 +53,18 @@ object Lexer:
     val end = run(ctx, St(0, Vector.empty, Vector.empty, Vector.empty))
     Result(end.toks, end.diags, Trivia(end.pending))
 
+  /** 閉じ括弧や `:`・`=>` は AST ノードの先頭にならないので、直前のコメントは次のトークンへ持ち越す（§10.3 トリビア保持）。 */
+  private def defersTrivia(kind: TokenKind, v: Option[TokenValue]): Boolean =
+    kind == TokenKind.CloseParen || kind == TokenKind.CloseBracket || kind == TokenKind.CloseBrace ||
+      v.contains(TokenValue.P(Punct.Colon)) || v.contains(TokenValue.P(Punct.FatArrow))
+
   private def emit(ctx: Ctx, st: St, kind: TokenKind, a: Int, b: Int, v: Option[TokenValue], next: Int): St =
-    val tok = Token(kind, ctx.slice(a, b), v, Trivia(st.pending), ctx.span(a, b))
-    st.copy(pos = next, toks = st.toks :+ tok, pending = Vector.empty)
+    if defersTrivia(kind, v) then
+      val tok = Token(kind, ctx.slice(a, b), v, Trivia.empty, ctx.span(a, b))
+      st.copy(pos = next, toks = st.toks :+ tok)
+    else
+      val tok = Token(kind, ctx.slice(a, b), v, Trivia(st.pending), ctx.span(a, b))
+      st.copy(pos = next, toks = st.toks :+ tok, pending = Vector.empty)
 
   private def emitError(ctx: Ctx, st: St, a: Int, b: Int, message: String): St =
     val d = Diagnostic.parseError(ctx.span(a, b), message)
