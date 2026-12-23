@@ -55,3 +55,11 @@
 | `Effects/Pure.lean` `pure_no_effect` | EffectCall のない式とプログラムを、host の関数値を含まない環境で評価すると host 呼び出しの記録は増えない |
 | `Effects/Host.lean` | host 呼び出しの意味（`apply_hostFn`、`effectCall_eval`）、do の早期リターン（`do_err_short`、`do_ok_bind`）、前提を外すと純粋な式が host を呼べる例（`effect_leak`） |
 | `scripts/stage5/` | 実装に対する確認用の .ume と JS ドライバ |
+
+## ステージ6: 末尾呼び出しと呼び出し深さ（§8.5）
+
+| Lean | 内容 |
+|---|---|
+| `Props/TailCall.lean` | 末尾再帰は任意の長さで深さが増えない（`loop_constant_depth`）、非末尾再帰は開始時の深さ + 長さが上限を超えるときに限り depth-exceeded（`deep_ok`、`deep_exceeded`） |
+| `Tests/Depth.lean` | 実装との差分テストに使った形をモデルで評価 |
+| `scripts/stage6/` | インタプリタと JS の上限付近の差分テスト |

@@ -3,6 +3,7 @@ import UmeLisp.Safety.Soundness
 import UmeLisp.Exhaustive.Sound
 import UmeLisp.Props.Decimal
 import UmeLisp.Effects.Host
+import UmeLisp.Props.TailCall
 /-! 主な定理が依存する公理の確認（propext / Classical.choice / Quot.sound 以外が出ないこと）。 -/
 #print axioms UmeLisp.not_sub_option_num_num
 #print axioms UmeLisp.not_sub_str_lit
@@ -43,3 +44,9 @@ import UmeLisp.Effects.Host
 #print axioms UmeLisp.effectCall_eval
 #print axioms UmeLisp.do_err_short
 #print axioms UmeLisp.do_ok_bind
+#print axioms UmeLisp.TailCall.loop_body
+#print axioms UmeLisp.TailCall.loop_constant_depth
+#print axioms UmeLisp.TailCall.deep_ok
+#print axioms UmeLisp.TailCall.deep_exceeded
+#print axioms UmeLisp.TailCall.deep_threshold
+#print axioms UmeLisp.TailCall.loop_million
