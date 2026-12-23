@@ -1,5 +1,5 @@
 ThisBuild / scalaVersion := "3.9.0"
-ThisBuild / version := "0.3.0"
+ThisBuild / version := "0.3.1"
 ThisBuild / organization := "lists"
 
 val commonScalacOptions = Seq("-Werror", "-deprecation", "-feature", "-unchecked")
