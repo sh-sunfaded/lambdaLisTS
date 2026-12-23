@@ -58,7 +58,7 @@ SBT=sbt bash scripts/lists-smoke-scala.sh
 
 ## 使い方
 
-サブコマンドは `check` / `compile` / `run` / `fmt` / `repl` です。深い再帰のため JVM は `-Xss512m` で動かします（`sbt run` では設定済み。`Main` は 512 MiB スタックのスレッド上で処理を実行します）。直接起動する場合は `java -Xss512m -cp <クラスパス> lists.cli.Main ...`。
+サブコマンドは `check` / `compile` / `run` / `test` / `fmt` / `repl` です。深い再帰のため JVM は `-Xss512m` で動かします（`sbt run` では設定済み。`Main` は 512 MiB スタックのスレッド上で処理を実行します）。直接起動する場合は `java -Xss512m -cp <クラスパス> lists.cli.Main ...`。
 
 ```bash
 sbt "cli/run check tests/fixtures/money.ume"
@@ -66,7 +66,7 @@ sbt "cli/run compile tests/fixtures/money.ume tests/fixtures/cart.ume --out out"
 sbt "cli/run run --backend mock tests/fixtures/fact.ume"
 sbt "cli/run run --backend js tests/fixtures/fact.ume"
 sbt "cli/run fmt tests/fixtures/money.ume"
-sbt "cli/run repl --host mock --seed 42"
+sbt "cli/run repl --host mock --seed 0x2A"
 ```
 
 ### check: 診断のみ
@@ -75,7 +75,7 @@ sbt "cli/run repl --host mock --seed 42"
 
 ### compile: 検査 + バックエンド出力（§10.5）
 
-`compile <files…> [--out dir] [--backend js|mock] [--seed N]`
+`compile <files…> [--out dir] [--backend js|mock] [--seed <hex>]`
 
 - 既定値: `--backend js`。`--out` を省略した場合は最初の入力ファイルのあるディレクトリです。
 - 診断は `Diagnostic[]` の JSON を stdout に 1 行で出力します（空は `[]`）。終了コードは 0（診断なし）/ 1（診断あり）/ 2（引数不正: 未知の `--backend`、不正な `--seed`）。
@@ -85,7 +85,11 @@ sbt "cli/run repl --host mock --seed 42"
 node --enable-source-maps out/cart.js
 ```
 
-- `--seed` は prop のシードとして生成 JS に埋め込まれます。
+- `--seed` は prop のシードとして生成 JS に埋め込まれます。表記は `0x` に続く1〜16桁の16進数です。
+
+### test: example / prop を実行 (§10.5)
+
+`test <file.ume> [--seed <hex>]` は、example と全 prop をインタプリタで評価し、応答を1行1JSONで出します。失敗があれば終了コード1です。
 
 ### run: コンパイルして実行
 
@@ -113,16 +117,16 @@ node --enable-source-maps out/cart.js
 
 ### fmt: 決定的フォーマット（in-place、§10.3）
 
-`fmt <files…>`。インデントは 2 スペース、コメントは保持され、冪等です。診断のあるファイルは変更せず、診断を JSON で出力して終了コード 1 を返します。
+`fmt <files…> [--check]`。インデントは 2 スペース、コメントは保持され、冪等です。診断のあるファイルは変更せず、診断を JSON で出力して終了コード 1 を返します。`--check` はファイルを書き換えず、未整形のファイルを報告します。
 
 ### repl: JSON Lines REPL（§10.1）
 
-`repl [--host none|mock] [--seed N]`（既定: `--host none`、固定の既定シード）。stdin から 1 行 1 JSON のリクエストを受け、stdout に 1 行 1 JSON で応答します（`quit` のみ応答なしで終了）。
+`repl [--host none|mock] [--seed <hex>]`（既定: `--host none`、固定の既定シード）。stdin から 1 行 1 JSON のリクエストを受け、stdout に 1 行 1 JSON で応答します（`quit` のみ応答なしで終了）。
 
 ```json
 {"id": 1, "op": "eval", "src": "(defn add (a : number) (b : number) : number (+ a b))"}
 {"id": 2, "op": "test"}
-{"id": 3, "op": "prop", "name": "add-money commutative", "seed": 42}
+{"id": 3, "op": "prop", "name": "add-money commutative", "seed": "0x2A"}
 {"id": 4, "op": "reload", "file": "./tests/fixtures/cart.ume"}
 {"id": 5, "op": "type-of", "src": "add"}
 {"id": 6, "op": "host-log"}
@@ -140,7 +144,7 @@ node --enable-source-maps out/cart.js
 
 - 純粋関数型で実装し、wartremover の `Warts.unsafe` で強制しています（`var` / `null` / 例外送出なし。エラーは `Either` と `Diagnostic`）。連想コンテナは決定的にするため `TreeMap` のみです。乱数は独自の splitmix64 です。
 - 末尾呼び出しは定数スタックで実行されます（§8.5）。
-- v0.3 に含まれない拡張（char / map / set / ref / builder / bytes / letrec など）は未対応です。
+- v0.3.1 に含まれない拡張（char / map / set / ref / builder / bytes / letrec など）は未対応です。
 
 ## ドキュメント
 

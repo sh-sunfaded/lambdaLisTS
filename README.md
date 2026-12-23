@@ -58,7 +58,7 @@ SBT=sbt bash scripts/lists-smoke-scala.sh
 
 ## Usage
 
-Subcommands are `check` / `compile` / `run` / `fmt` / `repl`. Because of deep recursion, the JVM runs with `-Xss512m` (preconfigured for `sbt run`; `Main` also executes its logic on a thread with a 512 MiB stack). To launch directly: `java -Xss512m -cp <classpath> lists.cli.Main ...`.
+Subcommands are `check` / `compile` / `run` / `test` / `fmt` / `repl`. Because of deep recursion, the JVM runs with `-Xss512m` (preconfigured for `sbt run`; `Main` also executes its logic on a thread with a 512 MiB stack). To launch directly: `java -Xss512m -cp <classpath> lists.cli.Main ...`.
 
 ```bash
 sbt "cli/run check tests/fixtures/money.ume"
@@ -66,7 +66,7 @@ sbt "cli/run compile tests/fixtures/money.ume tests/fixtures/cart.ume --out out"
 sbt "cli/run run --backend mock tests/fixtures/fact.ume"
 sbt "cli/run run --backend js tests/fixtures/fact.ume"
 sbt "cli/run fmt tests/fixtures/money.ume"
-sbt "cli/run repl --host mock --seed 42"
+sbt "cli/run repl --host mock --seed 0x2A"
 ```
 
 ### check: diagnostics only
@@ -75,7 +75,7 @@ sbt "cli/run repl --host mock --seed 42"
 
 ### compile: checks + backend output (§10.5)
 
-`compile <files…> [--out dir] [--backend js|mock] [--seed N]`
+`compile <files…> [--out dir] [--backend js|mock] [--seed <hex>]`
 
 - Defaults: `--backend js`; `--out` defaults to the directory of the first input file.
 - Diagnostics are printed to stdout as one-line JSON `Diagnostic[]` (`[]` when empty). Exit codes: 0 (no diagnostics) / 1 (diagnostics present) / 2 (bad arguments: unknown `--backend`, invalid `--seed`).
@@ -85,7 +85,11 @@ sbt "cli/run repl --host mock --seed 42"
 node --enable-source-maps out/cart.js
 ```
 
-- `--seed` is embedded in the generated JS as the prop seed.
+- `--seed` is embedded in the generated JS as the prop seed. Use `0x` followed by 1-16 hexadecimal digits.
+
+### test: run examples and props (§10.5)
+
+`test <file.ume> [--seed <hex>]` evaluates all examples and props on the interpreter and prints one JSON response per line. It exits with code 1 if any test fails.
 
 ### run: compile and execute
 
@@ -113,16 +117,16 @@ node --enable-source-maps out/cart.js
 
 ### fmt: deterministic formatting (in-place, §10.3)
 
-`fmt <files…>`. Two-space indent, comments preserved, idempotent. Files with diagnostics are left unchanged; diagnostics are printed as JSON and the exit code is 1.
+`fmt <files…> [--check]`. Two-space indent, comments preserved, idempotent. Files with diagnostics are left unchanged; diagnostics are printed as JSON and the exit code is 1. `--check` leaves files unchanged and reports unformatted files.
 
 ### repl: JSON Lines REPL (§10.1)
 
-`repl [--host none|mock] [--seed N]` (defaults: `--host none`, fixed default seed). Receives one JSON request per line on stdin and answers one JSON per line on stdout (`quit` exits without a response).
+`repl [--host none|mock] [--seed <hex>]` (defaults: `--host none`, fixed default seed). Receives one JSON request per line on stdin and answers one JSON per line on stdout (`quit` exits without a response).
 
 ```json
 {"id": 1, "op": "eval", "src": "(defn add (a : number) (b : number) : number (+ a b))"}
 {"id": 2, "op": "test"}
-{"id": 3, "op": "prop", "name": "add-money commutative", "seed": 42}
+{"id": 3, "op": "prop", "name": "add-money commutative", "seed": "0x2A"}
 {"id": 4, "op": "reload", "file": "./tests/fixtures/cart.ume"}
 {"id": 5, "op": "type-of", "src": "add"}
 {"id": 6, "op": "host-log"}
@@ -140,7 +144,7 @@ node --enable-source-maps out/cart.js
 
 - Pure functional style, enforced with wartremover's `Warts.unsafe`: no `var` / `null` / thrown exceptions. Errors are `Either` and `Diagnostic`. Associative containers are `TreeMap` only, for determinism. Randomness is an own splitmix64.
 - Tail calls execute on a constant stack (§8.5).
-- Extensions not included in v0.3 (char / map / set / ref / builder / bytes / letrec etc.) are unsupported.
+- Extensions not included in v0.3.1 (char / map / set / ref / builder / bytes / letrec etc.) are unsupported.
 
 ## Documentation
 
