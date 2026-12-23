@@ -63,3 +63,16 @@
 | `Props/TailCall.lean` | 末尾再帰は任意の長さで深さが増えない（`loop_constant_depth`）、非末尾再帰は開始時の深さ + 長さが上限を超えるときに限り depth-exceeded（`deep_ok`、`deep_exceeded`） |
 | `Tests/Depth.lean` | 実装との差分テストに使った形をモデルで評価 |
 | `scripts/stage6/` | インタプリタと JS の上限付近の差分テスト |
+
+## ステージ7: Lean の意味論と Scala 実装の対応（差分テスト）
+
+証明ではなく差分テストです。Scala 実装の正しさを保証したとは主張しません。
+
+- `scripts/stage7/CoreDump.scala`: Scala の Parser・Desugar が作った Core IR と、Scala インタプリタ（`Interp.evalCore`）による各 example の結果を JSON 行で出す。型検査器の結果（その example にエラーがないか）も `typed` として出す。
+- `scripts/stage7/Diff.lean`: その Core IR を Lean の `Expr` / `Prog` に移し、`BigStep.run` で評価して結果を比べる。
+  比較に使う `Model`（`MX`）は Scala 実装に寄せた値: `printNum` = `NumFmt.print`（指数表記なし、`-0`）、`numMod` = IEEE の剰余（整数演算で正確に求める）、`toDec` / `toNum` = 最短表記経由と最近接丸め。証明はすべて任意の `Model` について成り立つので、`MX` にもそのまま当てはまる。
+- `scripts/stage7/gen.py`: ランダムなプログラムの生成器。`scripts/stage7/depth.ume`: 深さ上限の境界。
+- `scripts/stage7/run.sh`: 全部を通して実行する。
+
+結果: fixture 180 例、深さ境界 6 例、生成 6,000 例と 20,000 例で、値・エラー種別（decimal の 0 除算・オーバーフロー・深さ超過）とも全件一致。
+比べていないもの: EffectCall を含む 5 例（ホストのモックなし）、v0.3 に無い機能を使う fixture 4 本（bytes・char・map・letrec。Rust 実装時代の残り）、パーサと脱糖そのもの（Scala の出力をそのまま使うため）、型検査器（Lean の型規則は宣言的で実行できない）。

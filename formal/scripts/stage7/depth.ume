@@ -1,0 +1,8 @@
+(defn sum-to (n : number) : number (if (< n 1) 0 (+ n (sum-to (- n 1)))))
+(defn loop (n : number) (acc : number) : number (if (< n 1) acc (loop (- n 1) (+ acc 1))))
+(example (sum-to 9998) => 0)
+(example (sum-to 9999) => 0)
+(example (sum-to 10000) => 0)
+(example (loop 100000 0) => 0)
+(example (map (array 1 2 3) (fn (x : number) : number (sum-to 9990))) => (array))
+(example (fold-left (array 1 2) 0 (fn (a : number) (x : number) : number (+ a (sum-to 9997)))) => 0)
