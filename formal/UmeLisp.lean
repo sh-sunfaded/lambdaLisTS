@@ -10,5 +10,8 @@ import UmeLisp.Semantics.BigStep
 import UmeLisp.Typing.Subtype
 import UmeLisp.Typing.Typing
 import UmeLisp.Typing.Examples
+import UmeLisp.Safety.SubTrans
+import UmeLisp.Safety.Canon
+import UmeLisp.Safety.Pattern
 import UmeLisp.Tests.Eval
 import UmeLisp.Audit

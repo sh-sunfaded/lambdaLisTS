@@ -37,8 +37,8 @@ inductive VShape : Val → Ty → Prop where
   | nil : VShape .nil .nil
   | arr {xs : List Val} {t : Ty} : (∀ x ∈ xs, VShape x t) → VShape (.arr xs) (.arr t)
   | obj {fs : List (String × Val)} {tfs : List (String × Ty)} :
-      (∀ k t, (k, t) ∈ tfs → (assocGet fs k).isSome) →
-      (∀ k t w, (k, t) ∈ tfs → assocGet fs k = some w → VShape w t) → VShape (.obj fs) (.obj tfs)
+      (∀ k t, assocGet tfs k = some t → (assocGet fs k).isSome) →
+      (∀ k t w, assocGet tfs k = some t → assocGet fs k = some w → VShape w t) → VShape (.obj fs) (.obj tfs)
   | ok {v : Val} {o e : Ty} : VShape v o → VShape (.ok v) (.res o e)
   | err {v : Val} {o e : Ty} : VShape v e → VShape (.err v) (.res o e)
   | clo {env ps body name} {qs : List Ty} {r : Ty} : VShape (.clo env ps body name) (.fn qs r)
@@ -180,6 +180,11 @@ inductive HasType (Sig : TyEnv) : TyEnv → Expr → Ty → Prop where
       HasType Sig Γ (.obj fs) (.obj (objOf ((fs.map Prod.fst).zip ts)))
   | field {Γ e tfs name t} :
       HasType Sig Γ e (.obj tfs) → assocGet tfs name = some t → HasType Sig Γ (.field e name) t
+  /-- union へのフィールドアクセス（Q9。実装 `fieldType` の union の場合）。全メンバーが obj で、
+      そのフィールドを型 t で持つ（メンバーごとに型が違うときは、先に包摂で e の型を揃える）。 -/
+  | fieldUnion {Γ e name t} {tfss : List (List (String × Ty))} :
+      HasType Sig Γ e (.union (tfss.map Ty.obj)) → (∀ tfs ∈ tfss, assocGet tfs name = some t) →
+      HasType Sig Γ (.field e name) t
   /-- do（§6.3、§7.4-5）。各束縛は `Result T_i E`、本体は `Result T E`。 -/
   | do_ {Γ Γ' binds body t e} :
       HasTypeDo Sig Γ binds e Γ' → HasType Sig Γ' body (.res t e) →
@@ -220,8 +225,8 @@ inductive ValTy (Sig : TyEnv) : Val → Ty → Prop where
   | nil : ValTy Sig .nil .nil
   | arr {xs t} : (∀ x ∈ xs, ValTy Sig x t) → ValTy Sig (.arr xs) (.arr t)
   | obj {fs tfs} :
-      (∀ k t, (k, t) ∈ tfs → (assocGet fs k).isSome) →
-      (∀ k t w, (k, t) ∈ tfs → assocGet fs k = some w → ValTy Sig w t) → ValTy Sig (.obj fs) (.obj tfs)
+      (∀ k t, assocGet tfs k = some t → (assocGet fs k).isSome) →
+      (∀ k t w, assocGet tfs k = some t → assocGet fs k = some w → ValTy Sig w t) → ValTy Sig (.obj fs) (.obj tfs)
   | ok {v o e} : ValTy Sig v o → ValTy Sig (.ok v) (.res o e)
   | err {v o e} : ValTy Sig v e → ValTy Sig (.err v) (.res o e)
   | clo {env Γ ps body name r} :
@@ -237,6 +242,11 @@ inductive EnvTy (Sig : TyEnv) : Env → TyEnv → Prop where
   | nil : EnvTy Sig [] []
   | cons {x v t env Γ} : ValTy Sig v t → EnvTy Sig env Γ → EnvTy Sig ((x, v) :: env) ((x, t) :: Γ)
 end
+
+/-- 値の列の型付け（引数列など）。 -/
+inductive ValsTy (Sig : TyEnv) : List Val → List Ty → Prop where
+  | nil : ValsTy Sig [] []
+  | cons {v vs t ts} : ValTy Sig v t → ValsTy Sig vs ts → ValsTy Sig (v :: vs) (t :: ts)
 
 /-! ## プログラム -/
 

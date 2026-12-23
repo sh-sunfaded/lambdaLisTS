@@ -24,7 +24,7 @@ theorem not_sub_fn_num_option :
     ¬ Sub (.fn [.num] .num) (.fn [Ty.option .num] .num) := by
   intro h
   cases h with
-  | fn _ hps _ => exact not_sub_option_num_num (hps .num (Ty.option .num) (by simp))
+  | fn _ hps _ => exact not_sub_option_num_num (hps 0 (by simp) (by simp))
 
 /-- 逆向き（`(Option number) → number` を `number → number` として使う）は許される。 -/
 theorem sub_fn_option_num :
