@@ -1,0 +1,6 @@
+name = "umelisp-formal"
+version = "0.1.0"
+defaultTargets = ["UmeLisp"]
+
+[[lean_lib]]
+name = "UmeLisp"
